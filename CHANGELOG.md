@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.3.1 – Snow fix
+## 0.3.1 – Hotfix
 
-- The snow's flake texture and material are made once per session instead of
+- Hotfix for 0.3.0: the snow's flake texture and material are made once per session instead of
   once per map (a small memory leak). LF Mod Menu is unchanged (0.2.0).
 
 ## 0.3.0 – Her weather, staring meter, achievements
