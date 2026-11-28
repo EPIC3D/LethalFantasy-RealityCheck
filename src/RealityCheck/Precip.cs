@@ -105,9 +105,16 @@ namespace RealityCheck
             if (r != null)
             {
                 r.renderMode = ParticleSystemRenderMode.Billboard;
-                var m = new Material(r.sharedMaterial) { mainTexture = Flake() };
-                if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", m.mainTexture);
-                r.sharedMaterial = m;
+                // One snow material for the whole session (made from the rain's), not a new one per map.
+                if (snowMat == null || snowFrom != r.sharedMaterial)
+                {
+                    if (snowMat != null) UnityEngine.Object.Destroy(snowMat);
+                    snowFrom = r.sharedMaterial;
+                    snowMat = new Material(snowFrom) { mainTexture = Flake() };
+                    if (snowMat.HasProperty("_BaseMap")) snowMat.SetTexture("_BaseMap", snowMat.mainTexture);
+                    snowMat.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                }
+                r.sharedMaterial = snowMat;
             }
             foreach (var child in snow.GetComponentsInChildren<ParticleSystem>(true))
                 if (child != snow) child.gameObject.SetActive(false);   // no rain splats
@@ -126,9 +133,13 @@ namespace RealityCheck
             return ps;
         }
 
-        /// <summary>A soft white dot.</summary>
+        private static Material snowMat, snowFrom;
+        private static Texture2D flake;
+
+        /// <summary>A soft white dot (made once).</summary>
         private static Texture2D Flake()
         {
+            if (flake != null) return flake;
             const int n = 32;
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < n; y++)
@@ -139,7 +150,8 @@ namespace RealityCheck
                     t.SetPixel(x, y, new Color(1, 1, 1, a * a));
                 }
             t.Apply();
-            return t;
+            t.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            return flake = t;
         }
     }
 }

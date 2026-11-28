@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 – Snow fix
+
+- The snow's flake texture and material are made once per session instead of
+  once per map (a small memory leak). LF Mod Menu is unchanged (0.2.0).
+
 ## 0.3.0 – Her weather, staring meter, achievements
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0.
