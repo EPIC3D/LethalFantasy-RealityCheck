@@ -173,6 +173,8 @@ namespace LFModMenu
             {
                 var entries = info.Instance.Config
                     .Select(kv => kv.Value)
+                    .Concat(ExtraEntries(info.Instance))
+                    .Distinct()
                     .Where(IsSupported)
                     .GroupBy(e => e.Definition.Section)
                     .ToList();
@@ -190,6 +192,21 @@ namespace LFModMenu
                 }
             }
             if (shown == 0) Header("NO MOD SETTINGS");
+        }
+
+        /// <summary>A plugin with its own config file (not its BepInEx Config) can still show settings here:
+        /// a static property or field "ModMenuEntries" (IEnumerable of ConfigEntryBase) on its plugin class.</summary>
+        private static IEnumerable<ConfigEntryBase> ExtraEntries(BepInEx.BaseUnityPlugin plugin)
+        {
+            try
+            {
+                var t = plugin.GetType();
+                const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                object v = t.GetProperty("ModMenuEntries", F)?.GetValue(null) ?? t.GetField("ModMenuEntries", F)?.GetValue(null);
+                if (v is IEnumerable<ConfigEntryBase> list) return list.Where(e => e != null).ToList();
+            }
+            catch (Exception ex) { Plugin.Log.LogWarning("MODS extra entries: " + ex.Message); }
+            return Enumerable.Empty<ConfigEntryBase>();
         }
 
         private static bool IsSupported(ConfigEntryBase e)

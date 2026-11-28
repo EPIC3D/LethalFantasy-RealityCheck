@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.3.0 – Her weather, staring meter, achievements
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0.
+
+**Her body on the map**
+
+- Her own weather: evaporated sweat rains back around her, as slow drifting
+  snow below freezing; a step shakes a short shower off her legs.
+- Her heat builds up in the air, draws wind towards her and can make you
+  faint (screen effect only). `HerHeatModel` now defaults to Real.
+- Fresh footprints stay warm for a while; each of her toes warms you.
+- Optional big sweat drops from her feet, calves and hands (`BigSweatDrops`,
+  off by default; the game's giant-feet drops, not realistic).
+
+**You**
+
+- Exertion follows your stamina bar; indoors there is no wind and you warm
+  up slowly; the anvil forge and the cauldron warm you; a healing potion
+  cures heatstroke and hypothermia; the view shivers when you are chilled.
+- The wind line shows names only ("a strong wind"), no km/h.
+
+**Staring meter and achievements**
+
+- Right click toggles a staring zoom. Long unbroken stares earn ranks with
+  each giantess, one per stare; ranks unlock a stronger zoom (mouse wheel
+  within it), she answers with one of her own staring lines, and your gaze
+  speeds up her growth (passive boost and blessing-sized bursts).
+- Achievements with a blue banner and sound: Stiff Neck, Aching Feet,
+  Everything Hurts, Worth It?, Too Hot to Handle, plus one per giantess.
+- Reset switches for achievements and staring stats.
+
+**Popups and pages**
+
+- Replies to what she just said; fun facts (`ShowTips`) and other popups
+  (`ShowInfoPopups`) can be switched separately.
+- COOL: a normal-air baseline. LIMITS: "Largest possible" moved to the fun
+  facts.
+
+**Fixed**
+
+- False hurricane winds in the lobby (old bone samples, your own walking).
+
+**LF Mod Menu 0.2.0**
+
+- Plugins with their own config file can list entries via `ModMenuEntries`
+  (LethalFantasy TTS: on/off and volume).
+
 ## 0.2.0 – Calmer screen, bigger pause view, more facts
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu is unchanged (0.1.0).

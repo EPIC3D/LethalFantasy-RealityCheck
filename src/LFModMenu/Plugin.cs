@@ -18,7 +18,7 @@ namespace LFModMenu
     {
         public const string Guid = "com.epicopy.lfmodmenu";
         public const string Name = "LF Mod Menu";
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<string> TabTitle;

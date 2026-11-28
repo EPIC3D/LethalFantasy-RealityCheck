@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using Math = System.Math;
 
 namespace RealityCheck
 {
@@ -23,11 +24,98 @@ namespace RealityCheck
         /// <summary>Cached texts per character; rebuilt only when her height changed and has settled (growth spurt over).</summary>
         private static bool shownSeveral;
 
+        /// <summary>
+        /// Crater from a fall: part of her mass hitting at speed v. Blast-crater size from the energy,
+        /// at least the size of the print (width) the body part leaves.
+        /// </summary>
+        internal static double FallCrater(SizeStats s, double massShare, double v, double width)
+        {
+            double kgTnt = 0.5 * massShare * s.Mass * v * v / 4.184e6;
+            return Math.Max(width, 1.2 * Math.Pow(kgTnt, 1.0 / 3));
+        }
+
+        // --- Achievement: a one-time banner in the top-right corner (staring ranks, achievements) ---------------
+        private const float AchShow = 6.5f, AchPop = 0.35f, AchFade = 1f;
+        private static GameObject achRoot;
+        private static TextMeshProUGUI achText;
+        private static CanvasGroup achGroup;
+        private static UnityEngine.UI.Image achBg;
+        private static string achPending;
+        private static float achStart = -1;
+
+        private static SoundType achSound;
+
+        /// <summary>The blue banner, top right. rank = a staring rank (a smaller sound), otherwise an achievement.</summary>
+        internal static void ShowAchievement(string title, string line, bool rank = false)
+        {
+            achPending = $"<size=70%><color={PausePanel.Head}>{(rank ? "NEW RANK" : "ACHIEVEMENT")}</color></size>\n<b>{title}</b>\n<size=75%>{line}</size>";
+            achSound = rank ? SoundType.GameplayEnchantmentCollect : SoundType.EnchantmentBuffSuccess;
+        }
+
+        private static void Achievement(GameUI ui, bool allowed)
+        {
+            if (achRoot == null)
+            {
+                var font = ui.GetComponentInChildren<TextMeshProUGUI>(true);
+                (achRoot, achText) = Ui.CreatePanel(ui.canvas, font, new Vector2(0.3f, 0.55f), new Vector2(0.7f, 0.72f),
+                    "RealityCheck_Achievement", 24, background: false);   // no frame: like the corner panels
+                achText.alignment = TextAlignmentOptions.Center;
+                achText.enableAutoSizing = false;
+                achText.fontSize = 24;
+                achBg = achRoot.GetComponent<UnityEngine.UI.Image>();
+                achGroup = achRoot.AddComponent<CanvasGroup>();
+                achGroup.blocksRaycasts = false;
+                achRoot.SetActive(false);
+            }
+            float now = Time.unscaledTime;
+            if (achStart < 0)
+            {
+                if (achPending == null || !allowed) return;
+                achText.text = achPending;
+                achPending = null;
+                var rt = (RectTransform)achRoot.transform;
+                Vector2 size = achText.GetPreferredValues(achText.text, 560, 0);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.992f, 0.975f);   // top-right corner
+                rt.pivot = new Vector2(1f, 1f);
+                rt.anchoredPosition = Vector2.zero;
+                rt.sizeDelta = new Vector2(Mathf.Min(size.x, 560) + 32, size.y + 24);
+                achStart = now;
+                achRoot.SetActive(true);
+                try
+                {
+                    // An achievement: the statue trap's explosion; a rank: a small UI sound.
+                    if (achSound == SoundType.EnchantmentBuffSuccess) AchSound.Play();   // the statue trap's bang, like a firework
+                    else if (GameUI.Instance != null) GameUI.Instance.PlayUISound(achSound, 0.6f);
+                }
+                catch { }
+            }
+            float t = now - achStart;
+            // Pop in (overshoot), hold, fade out.
+            float scale = t < AchPop ? Mathf.Lerp(0.5f, 1f, t / AchPop) + 0.12f * Mathf.Sin(Mathf.PI * t / AchPop) : 1f;
+            achRoot.transform.localScale = Vector3.one * scale;
+            float a = Mathf.Clamp01(Mathf.Min(t / 0.15f, (AchShow - t) / AchFade));
+            achGroup.alpha = a;
+            achText.alpha = a;                                              // fade the text itself too
+            if (achBg != null) achBg.color = new Color(0f, 0.035f, 0.07f, 0.75f * a);   // the main menu navy, a little see-through
+            if (t >= AchShow || !allowed) { achRoot.SetActive(false); achStart = -1; }
+        }
+
+        /// <summary>Show a message in the popup next (like a milestone), e.g. a reply to her dialogue.</summary>
+        internal static void Announce(string message)
+        {
+            milestone = message;
+            if (band != null && band.activeSelf) band.SetActive(false);   // replaces a fun fact on screen right away
+        }
+
+        /// <summary>Her name in her dialogue-box colour.</summary>
+        internal static string Colored(string name) => $"<color={NameColor(name)}>{ShortName(name)}</color>";
+
         // --- Looking at her --------------------------------------------------------------------
         private const float LookLinger = 2f, FadeOutSeconds = 0.67f;
         private static float lookAlpha;
         private static CanvasGroup lookGroup;
-        private static string lastLooked;
+        private static string lastLooked, seenCache;
+        private static float nextLookTest;
         private static float lookUntil;
         private static readonly Dictionary<Giantess, Renderer[]> bodies = new Dictionary<Giantess, Renderer[]>();
 
@@ -121,24 +209,39 @@ namespace RealityCheck
         private static void CheckMilestone(string name, double baseH, double baseKg, double h)
         {
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene != milestoneScene) { milestoneScene = scene; tallest.Clear(); milestone = null; }
-            if (!tallest.TryGetValue(name, out double before)) { tallest[name] = h; return; }   // first sight: no popup
-            if (h <= before) return;
-            tallest[name] = h;
+            if (scene != milestoneScene) { milestoneScene = scene; tallest.Clear(); spurtFrom.Clear(); milestone = null; }
+            if (!tallest.TryGetValue(name, out double last)) { tallest[name] = h; return; }   // first sight: no popup
+            // One milestone per growth spurt: remember where it began, judge it once she has stopped growing.
+            if (h > last * 1.001) { if (!spurtFrom.ContainsKey(name)) spurtFrom[name] = last; tallest[name] = h; return; }
+            if (!spurtFrom.TryGetValue(name, out double before)) return;
+            spurtFrom.Remove(name);
+            h = System.Math.Max(h, last);
+            if (h < before * 1.02) return;   // a twitch, not a spurt
 
-            // The biggest height example passed since last time (skip "… height" and layers).
+            // The biggest height example passed in this spurt ("… height", layers: "reaches").
             string passed = null;
+            bool reach = false;
             foreach (var (m, en) in Fmt.HeightLadder)
-                if (m >= 5 && m > before && m <= h && !en.Contains("height") && !en.Contains("layer")) passed = en;
+                if (m >= 5 && m > before && m <= h) { passed = en; reach = en.Contains("height") || en.Contains("layer") || en.Contains("top") || en.Contains("peak") || en.Contains("space") || en.Contains("skydive"); }
             double kgBefore = baseKg * System.Math.Pow(before / baseH, 3), kg = baseKg * System.Math.Pow(h / baseH, 3);
             string heavier = null;
             foreach (var (m, en) in Fmt.MassLadder)
                 if (m >= 1000 && m > kgBefore && m <= kg) heavier = en;
 
             string who = $"<color={NameColor(name)}>{ShortName(name)}</color>";
-            if (passed != null) milestone = $"{who} is now taller than {Fmt.WithArticle(passed)}!";
+            // Her ice cubes (15 g at natural size) reach the iceberg that sank the Titanic (~1.5 million t).
+            double titanic = 1.5e9, cube = 0.015 / baseKg;   // ice cube mass per kg of her
+            if (kgBefore * cube < titanic && kg * cube >= titanic)
+            {
+                milestone = $"{who} needs a cold drink – with ice cubes as big as the iceberg that sank the Titanic!";
+                return;
+            }
+            if (passed != null) milestone = reach ? $"{who}'s head now reaches {Fmt.WithArticle(passed)}!" : $"{who} is now taller than {Fmt.WithArticle(passed)}!";
             else if (heavier != null) milestone = $"{who} now outweighs {Fmt.WithArticle(heavier)}!";
+            else milestone = $"{who} grew – now as tall as {Fmt.LikeHeight(h)}!";
         }
+
+        private static readonly Dictionary<string, double> spurtFrom = new Dictionary<string, double>();
 
         private static string ShortName(string name) => name.ToUpperInvariant();
 
@@ -149,6 +252,7 @@ namespace RealityCheck
         private sealed class Entry
         {
             public float BuiltHeight, LastSeen;
+            public double BuiltWarm, BuiltCore = 37;
             public string Panel, PanelNoName;
             public List<string> Tips;
         }
@@ -172,6 +276,7 @@ namespace RealityCheck
                 var font = ui.GetComponentInChildren<TextMeshProUGUI>(true);
                 (root, text) = Ui.CreatePanel(ui.canvas, font,
                     new Vector2(0.70f, 0.02f), new Vector2(0.992f, 0.30f), "RealityCheck_HudPanel", 17, background: false);
+                root.transform.SetAsFirstSibling();   // behind the game's own HUD and dialogue box
                 text.alignment = TextAlignmentOptions.BottomRight;
                 text.enableAutoSizing = false; // fixed size, no shrinking
                 text.fontSize = 30;
@@ -196,17 +301,36 @@ namespace RealityCheck
             {
                 nextCheck = Time.unscaledTime + 1f;
                 CheckHeights();
+                AchSound.Scan();
             }
 
             var ls = LevelSelect.Instance;
             bool levelSelect = ls != null && ls.canvas != null && ls.canvas.enabled;
             bool any = order.Count > 0 && ui.canvas != null && ui.canvas.enabled && !PauseMenu.IsPaused && !levelSelect && !Ui.CraftingOpen();
+            bool achOk = any;
             bool show = any && Plugin.HudPanelEnabled.Value;
             string looked = null;
+            // Who you look at: a few ray-box tests, ten times a second is plenty.
+            if (!any) seenCache = null;
+            else if (Time.unscaledTime >= nextLookTest) { nextLookTest = Time.unscaledTime + 0.1f; seenCache = LookedAt(); }
+            string seen = seenCache;
+            // Staring counts only when you choose where to look: not while she holds or hugs you, and not
+            // while an animation moves the camera away from your body.
+            var me = PlayerDriver.LocalPlayer;
+            Vector3? eye = Ui.Eye();
+            bool cameraFree = me != null && eye.HasValue &&
+                              Vector3.Distance(eye.Value, me.transform.position) < 4f * (float)Plugin.PlayerScale() + 1f;
+            // Paused (Esc): the stare is frozen and goes on when you come back.
+            try
+            {
+                if (!PauseMenu.IsPaused) Stare.Add(StareZoom.Held && cameraFree && !FeelPanel.Busy ? seen : null, Time.unscaledDeltaTime);
+                if (any) Stare.Present(order, Time.unscaledDeltaTime);
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("[Stare] " + e.Message); }   // never takes the corner panel down
             if (show && Plugin.HudOnLook.Value)
             {
                 // Only while you look at her – and a moment after, so it doesn't flicker.
-                looked = LookedAt();
+                looked = seen;
                 if (looked != null) { lastLooked = looked; lookUntil = Time.unscaledTime + LookLinger; }
                 bool wanted = Time.unscaledTime < lookUntil && lastLooked != null && cache.ContainsKey(lastLooked);
                 // Quick fade in, slow fade out once you have looked away for a few seconds.
@@ -238,7 +362,8 @@ namespace RealityCheck
                 }
                 Pulse();
             }
-            Ticker(any && Plugin.HudTips.Value);
+            Ticker(any);
+            Achievement(ui, achOk);
         }
 
         /// <summary>Once a second: read heights; rebuild a character's texts when her height has changed and settled.</summary>
@@ -267,7 +392,10 @@ namespace RealityCheck
                 bool settled = Mathf.Abs(h - e.LastSeen) <= 0.001f * h;
                 bool changed = Mathf.Abs(h - e.BuiltHeight) > 0.001f * h;
                 e.LastSeen = h;
-                if (settled && changed)
+                FeelPanel.AtHer.TryGetValue(body.name, out double warmNow);
+                bool warmed = System.Math.Abs(warmNow - e.BuiltWarm) >= (warmNow < 10 ? 1 : 3);
+                if (FeelPanel.HerState.TryGetValue(body.name, out var hs) && System.Math.Abs(hs.core - e.BuiltCore) >= 0.3) warmed = true;
+                if (settled && (changed || warmed))
                 {
                     cache[body.name] = Build(body.name, body.height, body.mass, h);
                     if (shown == body.name) shown = null;
@@ -302,7 +430,9 @@ namespace RealityCheck
             sb.Append($"<color={Dim}>Weight</color> {Fmt.LikeMass(s.Mass)}\n");
             sb.Append($"<color={Dim}>You to her</color> {Fmt.LikeLength(you)}\n");
             sb.Append($"<color={Dim}>Height</color> {Fmt.LikeHeight(s.Height)}\n");
-            double headC = Climate.TempAt(s.EyeHeight);
+            // Her own heat piling up in the air around her (the column is mixed up to her head).
+            FeelPanel.AtHer.TryGetValue(name, out double warm);
+            double headC = Climate.TempAt(s.EyeHeight) + warm;
             // Only how it feels up at her head – no label, no numbers.
             int o2 = SizeStats.OxygenLevel(s.EyeHeight);
             string air = o2 == 0 ? "" : " · " + (o2 == 1 ? $"<color={PausePanel.Warn}>thin air</color>" : o2 == 2 ? $"<color={PausePanel.Warn}>gasping</color>" :
@@ -310,8 +440,23 @@ namespace RealityCheck
             string word = Fmt.TempWord(headC);
             if (word.StartsWith("a ")) word = word.Substring(2);
             sb.Append($"<color={Dim}>Feels</color> {Fmt.Temp(headC, Plugin.Units.Value)} ({word})" + air + "\n");
+            if (warm >= 1)
+                sb.Append($"<color={Dim}>Her heat</color> <color={(warm < 10 ? PausePanel.Warn : Bad)}>+{Fmt.Num(warm)} °</color> " +
+                          (warm < 5 ? "warming the air" : warm < 15 ? "a heat dome over her" : warm < 30 ? "sweltering in her own heat" : "cooking in her own heat") + "\n");
+            // Her own body: fever and sweat from her heat (only shown once she is out of the normal).
+            double core = 37, sweat = 0;
+            if (FeelPanel.HerState.TryGetValue(name, out var st)) (core, sweat) = st;
+            if (core >= 37.3 || sweat >= 0.05)
+            {
+                string how = core >= 42 ? $"<color={Bad}>collapsing</color>" : core >= 40 ? $"<color={Bad}>heatstroke</color>"
+                    : core >= 38 ? $"<color={PausePanel.Warn}>feverish</color>" : "warm";
+                string wet = sweat >= 0.7 ? " · drenched in sweat" : sweat >= 0.05 ? " · sweating" : "";
+                sb.Append($"<color={Dim}>Her body</color> {Fmt.Temp1(core, Plugin.Units.Value)} {how}{wet}\n");
+            }
             return new Entry
             {
+                BuiltCore = core,
+                BuiltWarm = warm,
                 BuiltHeight = h,
                 LastSeen = h,
                 // Her name in her dialogue-box colour; left out when she is the only giantess on the map.
@@ -326,8 +471,15 @@ namespace RealityCheck
         /// <summary>Every TipInterval seconds one cached fun fact pops up for a few seconds, then fades out.</summary>
         private static void Ticker(bool enabled)
         {
-            if (!enabled) { if (band.activeSelf) band.SetActive(false); return; }
+            if (!enabled)
+            {
+                // Paused or in a menu: hide, and give a short breather after coming back (no tip right on resume).
+                if (band.activeSelf) band.SetActive(false);
+                nextTicker = Mathf.Max(nextTicker, Time.unscaledTime + Mathf.Min(15f, Plugin.TickerInterval.Value));
+                return;
+            }
             float now = Time.unscaledTime;
+            if (!Plugin.HudInfo.Value) milestone = null;   // growth milestones, replies to her dialogue, stare ranks
             if (!band.activeSelf)
             {
                 if (milestone != null)
@@ -338,12 +490,17 @@ namespace RealityCheck
                 }
                 else
                 {
-                    if (now < nextTicker || order.Count == 0 || !cache.TryGetValue(order[0], out var e) || e.Tips.Count == 0) return;
+                    // Only in calm moments: no dialogue on screen, not held or hugged.
+                    var dm = DialogueManager.Instance;
+                    bool talking = dm != null && dm.parentGameObject != null && dm.parentGameObject.activeInHierarchy;
+                    // A due tip waits for the calm and comes 2 s after it, not a whole interval later.
+                    if (talking || FeelPanel.Busy) { nextTicker = Mathf.Max(nextTicker, now + 2f); return; }
+                    if (!Plugin.HudTips.Value || now < nextTicker || order.Count == 0 || !cache.TryGetValue(order[0], out var e) || e.Tips.Count == 0) return;
                     tipIndex = (tipIndex + 1) % e.Tips.Count;
                     tickerText.text = e.Tips[tipIndex];
                 }
                 Ui.PlacePopup((RectTransform)band.transform, Plugin.TipPosition.Value);
-                Ui.FitPopup(band, tickerText, 520f);   // box hugs the text, pinned to its corner
+                Ui.FitPopup(band, tickerText, Plugin.TipPosition.Value == TipPosition.AboveDialogue ? 760f : 520f);   // wide and flat above the dialogue box   // box hugs the text, pinned to its corner
                 popupStart = now;
                 band.SetActive(true);
             }
@@ -358,6 +515,205 @@ namespace RealityCheck
 
         internal static string Tnt(double tons) => Fmt.Tnt(tons);
 
+        /// <summary>Shadow, footprint, weather, everyday body things – each only once it is worth saying.</summary>
+        private static void EverydayFacts(List<string> t, SizeStats s, WeightUnits u)
+        {
+            double k = s.K, h = s.Height;
+
+            // Shadow from the in-game clock: sun up 06–18, highest (60°) at noon.
+            double hour = Climate.Hour();
+            if (hour >= 6.5 && hour <= 17.5)
+            {
+                double elev = 60 * Math.Sin(Math.PI * (hour - 6) / 12) * Math.PI / 180;
+                double shadow = h / Math.Tan(elev);
+                if (shadow >= 50)
+                    t.Add($"At {(int)hour}:00 her shadow is {Fmt.Length(shadow, u)} long – like {Fmt.LikeLength(shadow)}. In it the air is a few degrees cooler.");
+            }
+
+            // Footprint filled by rain.
+            var (depth, layer) = s.SinkDepth();
+            double pond = s.SoleArea * depth;
+            if (layer >= 0 && pond >= 1)
+                t.Add($"After rain, one of her footprints holds {Fmt.Lake(pond)}.");
+
+            // Seen from afar.
+            if (s.HorizonKm >= 20)
+                t.Add($"Her head can be seen from {Fmt.Length(s.HorizonKm * 1000, u)} away" +
+                      (h >= 1000 ? $" – from the space station she'd look {Fmt.Num(h / 400_000 * 180 / Math.PI)}° tall, easy to spot." : "."));
+
+            // Sneeze (~4.5 m/s, droplets ~8 m for us), blink (~0.15 s), yawn (~3 L), heartbeat.
+            if (k >= 10)
+            {
+                double sneeze = 4.5 * k;
+                t.Add($"One sneeze of hers: {Fmt.Speed(sneeze, u)} – {Fmt.Wind(sneeze)}; the spray flies {Fmt.Length(8 * k, u)}.");
+                t.Add($"A blink of hers takes {Fmt.Time(0.15 * Math.Sqrt(k))} (real) – her eyelid sweeps {Fmt.Length(0.024 * k, u)}.");
+                double yawn = 0.003 * k * k * k;
+                t.Add($"One yawn draws in as much air as {Fmt.LikeVolume(yawn)}.");
+                t.Add($"Her heart beats only {Fmt.Num(s.HeartRateReal)} times a minute (real) – one deep thump every {Fmt.Time(60 / s.HeartRateReal)}.");
+            }
+
+            // Lightning: strikes per year on a tall object ≈ 24e-6 · H^2.05 · flash density (~4 per km² a year).
+            if (h >= 12000)
+                t.Add("Her head is above the thunderclouds – lightning would hit her chest from the side, not the ground.");
+            else if (h >= 300)
+                t.Add($"As tall as she is, she'd draw about {Fmt.Num(24e-6 * Math.Pow(h, 2.05) * 4)} lightning strikes a year – the Empire State gets about 25.");
+
+            // Rain and snow.
+            if (k >= 50)
+                t.Add($"Raindrops are as small to her as {Fmt.Length(0.0025 / k, u)} drops are to you – she feels rain as a fine mist.");
+            if (k >= 10)
+            {
+                double snowKg = 0.04 * k * k * 0.1 * 100;   // shoulders ~0.04 m², 10 cm of fresh snow at 100 kg/m³
+                t.Add($"10 cm of snow on her shoulders would weigh {Fmt.Mass(snowKg, u)} – like {Fmt.LikeMass(snowKg)}.");
+            }
+
+            // Clothes and things.
+            if (k >= 2)
+                t.Add($"Her shoe size: EU {Fmt.Num(1.5 * (s.FootLength * 100 + 2))}.");
+            if (k >= 10)
+            {
+                double cloth = 0.7 * s.SurfaceArea;
+                t.Add($"A dress for her takes {Fmt.Area(cloth, u)} of fabric – {Fmt.LikeArea(cloth)}.");
+            }
+            if (k >= 5)
+            {
+                t.Add($"An apple for her is as big as {Fmt.LikeLength(0.08 * k)}.");
+                // A cold drink: 0.25 L glass, ~2.5 cm / 15 g ice cubes.
+                // (Her ice cubes: see the Titanic milestone in CheckMilestone.)
+            }
+
+            // Sleeping: lying down helps her heart, but in real physics her weight presses on her lungs
+            // (breathing muscles ~10 kPa vs. chest weight ~690 Pa per metre of height → ~15 m).
+            if (h >= 15)
+                t.Add("Lying down helps her heart – but in real physics her own weight would press on her lungs, like a beached whale's.");
+            if (k >= 10)
+            {
+                t.Add("Like a whale, she'd sleep best floating in a warm sea – the water carries her weight and her heat.");
+                // Fantasy night: resting heat vs. what she can lose lying down (~30% of her skin is on the ground).
+                double night = s.NetHeat(s.HeatRealW * SizeStats.RestShare) - 0.7 * (s.NonEvapW + s.MaxEvapW);
+                double feet = 0.07 * s.SurfaceArea * 300 * (34 - 20);   // feet and ankles in a 20 °C lake
+                if (night > 0)
+                    t.Add(night <= feet
+                        ? $"In fantasy she'd be too hot to sleep – unless she dangles her feet in a lake: the water takes away {PausePanel.Power(feet)}."
+                        : night <= 0.5 * s.SurfaceArea * 300 * 14
+                            ? "In fantasy, cooling her feet isn't enough at night – she'd have to sit waist-deep in a lake."
+                            : "In fantasy, the only cool bed for her is the sea – she'd have to lie in it.");
+            }
+
+            // Barefoot in town: a ~10 m house at her scale, and her k× thicker sole skin (~3 mm for us).
+            if (k >= 10)
+            {
+                double house = 10 / k;
+                string like = house >= 0.4 ? "a cardboard box" : house >= 0.1 ? "a shoebox" : house >= 0.03 ? "a matchbox"
+                    : house >= 0.008 ? "a sugar cube" : house >= 0.001 ? "a grain of rice" : "a grain of sand";
+                t.Add($"To her a house is like {like} – it crumbles under her bare foot, and her {Fmt.Length(0.003 * k, u)} thick sole skin barely notices.");
+            }
+
+            // What the ground feels like under her: her sole pressure vs. soil and rock (granite ~150 MPa).
+            if (k >= 10)
+            {
+                double p = s.GroundPressurePa;
+                t.Add(p < 1.5e6 ? "To her the ground feels like a soft lawn – it gives a little with every step."
+                    : p < 30e6 ? "Soil and loose rock crunch under her feet like fresh snow."
+                    : p < SizeStats.GraniteStrengthMPa * 1e6 ? "Even rock crunches under her like packed snow – only granite still holds."
+                    : "She cracks even granite – to her, solid rock feels like wet beach sand.");
+            }
+
+            // Crushing rock turns her step's work into heat: ΔT ≈ p / (ρ·c), rock ρ ≈ 2700 kg/m³, c ≈ 800 J/kgK.
+            double crushC = s.GroundPressurePa / (2700 * 800.0);
+            if (crushC >= 10)
+                t.Add($"Each step crushes rock so hard it heats up by {Fmt.Num(crushC)} °C – " +
+                      (crushC < 40 ? "her footprints feel like sun-warmed stones."
+                       : "her footprints steam like hot beach sand."));   // the game stops at 23 040 m (~110 °C)
+
+            // Stretching up on tiptoe: overhead reach ~1.3 × height, +~7% on her toes. Only the balls of her
+            // feet (~35% of the sole) carry her then, so she presses ~3× harder into the ground.
+            if (k >= 5)
+            {
+                double reach = 1.37 * h;
+                var (tipDepth, tipLayer) = SizeStats.SinkDepth(s.GroundPressurePa / 0.35, s.FootWidth);
+                string sink = tipLayer < 0 ? " – but on her toes she'd punch through the bedrock."
+                    : tipDepth >= 0.1 ? $" – on her toes she'd sink {Fmt.Length(tipDepth, u)} into the ground." : ".";
+                t.Add($"Stretching up on tiptoe she reaches {Fmt.Length(reach, u)} – {Fmt.LikeHeight(reach)}" +
+                      (reach > 12_000 && h <= 12_000 ? ", fingertips above the thunderclouds" : "") + sink);
+            }
+
+            // Cannonball jump (F) into the sea. Rough splash model: curled up she is a ball of diameter D;
+            // the first wave is ~0.4·D high (capped by a 4 km deep ocean) and shrinks ~1/r as it spreads.
+            if (k >= 10)
+            {
+                double vol = s.Mass / SizeStats.BodyDensity, ball = Math.Pow(6 * vol / Math.PI, 1.0 / 3);
+                double wave0 = Math.Min(0.4 * ball, 0.8 * 4000), far = 20 * ball, waveFar = wave0 * ball / far;
+                double joules = s.Mass * SizeStats.G * s.JumpFantasy;
+                t.Add($"Her cannonball (fantasy) raises a {Fmt.Length(wave0, u)} wave" +
+                      (wave0 >= 100 ? $" – a megatsunami, still {Fmt.Length(waveFar, u)} high {Fmt.Length(far, u)} away." : $" – {Fmt.LikeHeight(wave0)}."));
+                // Water hits back with ~ρ·v² whatever her size: ~15 m/s stings, ~30 m/s is like concrete (same as for us).
+                double entry = Math.Sqrt(2 * SizeStats.G * s.JumpFantasy);
+                // Concrete crumbles under her (~30 MPa), but water can't crumble – it has to flow away.
+                double hitMPa = 1000 * entry * entry / 1e6;
+                t.Add($"She'd hit the water at {Fmt.Speed(entry, u)} – " +
+                      (entry < 15 ? "a big, happy splash."
+                       : hitMPa < 30 ? "it would sting her skin like a belly flop."
+                       : "concrete would crumble under her, but water can't – it hits her skin harder than concrete."));
+            }
+
+            // You jump off her shoulder (~82% of her height) into a lake: speed with air drag (terminal ~55 m/s).
+            if (k >= 5)
+            {
+                double drop = 0.82 * h, vYou = Math.Min(Math.Sqrt(2 * SizeStats.G * drop), 55 * Math.Sqrt(1 - Math.Exp(-2 * SizeStats.G * drop / (55 * 55))));
+                t.Add($"Jumping off her shoulder into a lake, you'd fall {Fmt.Length(drop, u)} and hit the water at {Fmt.Speed(vYou, u)} – " +
+                      (vYou < 15 ? "a thrilling but safe splash." : vYou < 26 ? "only for trained cliff divers, feet first."
+                       : "the water would hit you like concrete."));
+            }
+
+            // Falls: crater from the impact energy (like a surface blast, D ≈ 1.2·W^(1/3) m, W in kg TNT),
+            // but never smaller than the print of the part that hits.
+            if (k >= 10)
+            {
+                double gh = SizeStats.G * h;
+                double butt = FallCrater(s, 0.5, Math.Sqrt(gh), 0.35 * h);
+                double chest = FallCrater(s, 0.5, 0.72 * Math.Sqrt(3 * gh), 0.3 * h);
+                t.Add($"If she sat down hard, she'd leave a {Fmt.Length(butt, u)} crater – {Fmt.LikeLength(butt)}.");
+                t.Add($"Tripping forward, chest first, she'd leave a {Fmt.Length(chest, u)} crater – {Fmt.LikeLength(chest)}.");
+            }
+
+            // The game plays her stomp equally fast at any size: her foot speed grows ×k (the fantasy stomp).
+            double vStomp = s.StompSpeedFantasy;
+            if (vStomp >= SizeStats.SpeedOfSound)
+            {
+                double airMPa = SizeStats.SeaLevelDensity * vStomp * vStomp / 1e6, soleMPa = s.GroundPressurePa / 1e6;
+                t.Add($"Her stomp is as quick as in the game: her foot comes down at Mach {Fmt.Num(vStomp / SizeStats.SpeedOfSound)} – " +
+                      (airMPa > soleMPa ? "so fast that the air itself would hold her foot up, like stepping on a trampoline."
+                       : vStomp > 1500 ? "her sole would glow like a meteor, with a sonic boom on every step."
+                       : "every step ends in a sonic boom."));
+            }
+
+            // Straits in one step (narrowest widths); politics-free natural features only.
+            (double w, string name)[] straits =
+            {
+                (700, "the Bosphorus"), (3_100, "the Strait of Messina"),
+            };
+            string crossed = null;
+            // Only just after she can: a strait far narrower than her step is no longer worth saying.
+            foreach (var (w, name) in straits) if (s.StepLength >= w && s.StepLength < 2 * w) crossed = $"{name} ({Fmt.Length(w, u)})";
+            if (crossed != null)
+                t.Add($"One step of hers is {Fmt.Length(s.StepLength, u)} – she could step right over {crossed}.");
+
+            // A walking stick reaches her wrist: ~48.5% of her height.
+            double cane = 0.485 * h;
+            if (cane >= 8 && cane <= 140)   // only while a tree is a fair match
+                t.Add($"Her walking stick would be {Fmt.Length(cane, u)} long – " +
+                      (cane < 25 ? "a young tree." : cane < 45 ? "a full-grown oak." : cane < 90 ? "a tall pine."
+                       : "a giant redwood, the tallest kind of tree."));
+
+            // Travel.
+            double canyon = 16_000 / s.StepLength;   // the Grand Canyon is ~16 km wide
+            if (canyon <= 10)
+                t.Add($"She could step across the Grand Canyon in {Fmt.Num(Math.Max(1, canyon))} step{(canyon > 1.5 ? "s" : "")}.");
+            if (k >= 100)
+                t.Add($"Walking non-stop, she'd go around the Earth in {PausePanel.Duration(40_075_000 / s.WalkSpeedReal)} (real).");
+        }
+
         private static List<string> Tips(string name, SizeStats s, double ph, double pm, WeightUnits u)
         {
             var t = new List<string>();
@@ -366,11 +722,32 @@ namespace RealityCheck
             t.Add($"One of her steps is {Fmt.Length(s.StepLength, u)} – {Fmt.Num(s.StepLength / (0.413 * ph))} of yours.");
             t.Add($"A baseball scaled to her size: {Fmt.Length(s.BallSize, u)}, {Fmt.Mass(s.BallKg, u)} – she could throw it {SizeStats.DragResult(SizeStats.ThrowWithDrag(s.ThrowSpeedReal, s.BallSize, s.BallKg, s.ReleaseHeight), u)} (real) or {SizeStats.DragResult(SizeStats.ThrowWithDrag(s.ThrowSpeedFantasy, s.BallSize, s.BallKg, s.ReleaseHeight), u)} (fantasy). You: {Fmt.Length(SizeStats.PlayerThrowRangeDrag, u)}.");
             t.Add($"That ball leaves her hand with {Tnt(s.ImpactRealTnt)} (real) – {Tnt(s.ImpactFantasyTnt)} in fantasy.");
-            t.Add($"Walking, she makes {PausePanel.Power(s.HeatRealW)} of heat and must drink {Fmt.Volume(s.WaterPerDayM3(s.HeatRealW), u)} a day (fantasy).");
+            t.Add($"Walking, she makes as much heat as {Fmt.WithArticle(Fmt.LikePower(s.HeatRealW))} and must drink {Fmt.WithArticle(Fmt.Lake(s.WaterPerDayM3(s.HeatRealW)))} a day (fantasy).");
             if (s.HeatRealW >= SizeStats.CloudPowerW)
                 t.Add("In fantasy, her body heat would build its own cumulus cloud above her.");
             t.Add($"You can feel her body warmth from {Fmt.Length(s.RadiantFeltDistance, u)} – right next to her it's {PausePanel.Warmth(s.RadiantMaxWm2)}.");
-            t.Add($"She'd need {Fmt.Num(s.KcalReal)} kcal a day – {Fmt.Num(s.KcalReal / SizeStats.BigMacKcal)} Big Macs (${Fmt.Num(s.KcalReal / SizeStats.BigMacKcal * SizeStats.BigMacUsd)}) in fantasy – {Fmt.Round(s.KcalWhale / SizeStats.BigMacKcal)} for real.");
+            t.Add($"If not for the magic crucible, her daily food would feed {PausePanel.Settlement(s.KcalWhale / 2000)} (real) – {PausePanel.Settlement(s.KcalReal / 2000)} in fantasy.");
+            if (s.KcalReal >= 1e-3 * 2.32e13)   // from "food prices tick up"
+                t.Add($"Feeding her (fantasy) would take {PausePanel.FeedNumbers(s.KcalReal)} – {PausePanel.FeedShare(s.KcalReal)}. For real: {PausePanel.FeedShare(s.KcalWhale)}.");
+            // Her weight against groups of living things (living weight ≈ 5.5 × their carbon), always the
+            // nearest one below her: "as much as" within ×1.5, otherwise "N×".
+            (double kg, string what)[] life =
+            {
+                (4e10, "all the wild mammals on Earth"),
+                (4e11, "all of humanity"),
+                (3.9e12, "all the fish in the sea"),
+                (5.5e12, "all the insects and other arthropods on Earth"),
+                (1.1e13, "all the animals on Earth"),
+                (6.6e13, "all the fungi on Earth"),
+                (3.9e14, "all the bacteria on Earth"),
+                (2.2e15, "all life on Earth"),
+            };
+            (double kg, string what) near = (0, null);
+            foreach (var g in life) if (s.Mass >= 0.7 * g.kg) near = g;
+            if (near.what != null)
+                t.Add(s.Mass < 1.5 * near.kg
+                    ? $"She alone weighs about as much as {near.what} together."
+                    : $"She alone weighs {Fmt.Num(s.Mass / near.kg)}× {near.what} together.");
             t.Add($"If she threw you, you'd feel {Fmt.Num(s.ThrowG(s.ThrowSpeedReal))} g in her hand (real) – {Fmt.Num(s.ThrowG(s.ThrowSpeedFantasy))} g in fantasy.");
             double stompT = s.StompEnergy(s.StompSpeedReal) / SizeStats.TntJoulePerTon;
             t.Add($"One stomp of hers: {Fmt.Tnt(stompT)} – like {Fmt.LikeEnergy(stompT)}.");
@@ -382,13 +759,13 @@ namespace RealityCheck
                 : "Floating in the sea would keep her cool – water carries heat away much better than air.");
             if (s.BreathFogs)
                 t.Add("It's so cold at her head that her breath turns into a little cloud.");
-            t.Add($"In one go she could drink {Fmt.Volume(s.DrinkM3, u)} – {Fmt.Lake(s.DrinkM3)}.");
+            t.Add($"In one go she could drink {Fmt.Lake(s.DrinkM3)}.");
             if (s.ThrowSpeedFantasy > SizeStats.SpeedOfSound)
                 t.Add($"Her fantasy throw would fly at Mach {Fmt.Num(s.ThrowSpeedFantasy / SizeStats.SpeedOfSound)} – the ball would glow from air friction.");
-            t.Add($"Floating in the sea she'd displace {Fmt.Volume(s.SeaFloatDisplacedM3, u)} – {Fmt.Lake(s.SeaFloatDisplacedM3)}.");
+            t.Add($"Floating in the sea she'd displace {Fmt.Lake(s.SeaFloatDisplacedM3)}.");
             t.Add($"Her footsteps are like an M{s.StepMagnitude:0.0} quake, felt {Fmt.Length(s.StepFeltDistance, u)} away.");
             t.Add($"If she blew at you: {Fmt.Speed(s.BlowWindFantasy, u)} – {Fmt.Wind(s.BlowWindFantasy)}.");
-            t.Add($"One breath of hers: {Fmt.Volume(s.BreathM3, u)} – like {Fmt.LikeVolume(s.BreathM3)}.");
+            t.Add($"One breath of hers is as big as {Fmt.LikeVolume(s.BreathM3)}.");
             // Fun "what if" facts: growing by bigger cells, or by bigger atoms, instead of more cells.
             double cellR = 5e-6 * s.K, oxygenS = cellR * cellR / (2 * 2e-9);   // O2 diffusion in water, D = 2e-9 m²/s
             if (s.K >= 200)   // below that the cell still breathes fine
@@ -433,6 +810,14 @@ namespace RealityCheck
             // Touch: to her you weigh pm/k³; below ~5 mg (a speck of dust) the palm feels nothing.
             if (pm / (s.K * s.K * s.K) < 5e-6)
                 t.Add($"To her you weigh {Fmt.Mass(pm / (s.K * s.K * s.K), u)} – less than a speck of dust. She wouldn't even feel you on her palm.");
+            // Heart (~12 cm, ~250 g at natural size) and main artery (~2.5 cm wide); capillaries stay 5–10 µm in every mammal.
+            double heartM = 0.12 * s.K, heartKg = 0.25 * s.K * s.K * s.K;
+            if (s.K >= 2)
+                t.Add($"She really is big-hearted: her heart is as big as {Fmt.LikeLength(heartM)} and weighs {Fmt.Mass(heartKg, u)} – like {Fmt.LikeMass(heartKg)}.");
+            double aorta = 0.025 * s.K;
+            if (s.K >= 10)
+                t.Add($"Her main artery is {Fmt.Length(aorta, u)} wide – like {Fmt.LikeLength(aorta)}. Yet her tiniest blood vessels are as small as yours: just wide enough for one blood cell.");
+            EverydayFacts(t, s, u);
             t.Add($"At her head it's {Fmt.Temp(SizeStats.AirTemperatureC(s.EyeHeight), u)}.");
             t.Add($"Each sole covers {Fmt.Area(s.SoleArea, u)}.");
             t.Add($"Her feet press the ground with {Fmt.Pressure(s.GroundPressurePa, u)}.");
@@ -449,6 +834,7 @@ namespace RealityCheck
             t.Add($"A touch on her toe reaches her brain after {Fmt.Time(s.NerveDelay)} – {PausePanel.Lag(s.NerveDelay).TrimStart('=', ' ')}.");
             t.Add($"Real physics: she'd move {Fmt.Num(s.SlowMotion)}× slower, like slow motion.");
             t.Add($"From her eyes the horizon is {Fmt.Length(s.HorizonKm * 1000, u)} away.");
+            t.Add($"The largest a body shaped like hers could still work at: ~{Fmt.Length(PausePanel.MaxWorkingHeight(b), u)} – limping, at the edge. Bones, ground and heat all fail just above.");
             t.AddRange(EnvInfo.Tips(s, u));
             return t;
         }

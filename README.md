@@ -23,11 +23,28 @@ the game's settings for every installed BepInEx plugin.
   height), your altitude and oxygen, her breath, the wind from her movement,
   the felt temperature with her body warmth, and how your body copes
   (sweating, panting, heatstroke, or getting cold). Shrinking counts too.
-- **Popups (top right):** growth milestones ("SOLANA is now taller than the
-  Eiffel Tower!") and a fun fact now and then.
+- **Popups:** growth milestones ("SOLANA is now taller than the Eiffel
+  Tower!"), replies to what she just said, and a fun fact now and then.
+- **Weather from her:** the sweat she evaporates rises, condenses and falls
+  back around her as rain – or as slowly drifting snow when it is freezing.
+  When she steps, sweat shaken off her legs comes down as a short shower.
+- **Warm and cold places:** the anvil forge and the cauldron warm you; indoors
+  there is no wind and you slowly warm up; a healing potion cures heatstroke
+  and hypothermia; when you are chilled the view shivers.
+- **Staring meter:** right click toggles a small zoom while you look at a
+  giantess. One unbroken stare long enough earns your next rank with her
+  (Curious glancer … The Adoring Fan, one rank per stare). Each rank unlocks a
+  stronger zoom (the mouse wheel moves within it), she answers with one of her
+  own staring lines, and your gaze speeds up her growth: her passive growth
+  rises the longer the stare lasts (scaled by your rank), and every full
+  minute, rank or achievement gives her a shrine-blessing-sized burst.
+- **Achievements:** Stiff Neck, Aching Feet, Everything Hurts, Worth It?,
+  Too Hot to Handle, and one for each giantess after ten minutes of staring –
+  a blue banner top right, with a sound.
 
 **In the pause menu** – a tabbed panel, one page per topic, with a character
-selector (Akipo, Solana, Selena). **+** opens a big two-column view:
+selector (Akipo, Solana, Selena) and your staring rank with her. **+** opens a
+big two-column view:
 
 | Tab | About |
 | --- | --- |
@@ -39,7 +56,7 @@ selector (Akipo, Solana, Selena). **+** opens a big two-column view:
 | SOUND | How loud she is, how far she is heard, can she hear you |
 | AIR | Thin air at her head, her breath, clouds |
 | HEAT | Body heat, sweat, overheating |
-| COOL | Cooling off in the sea, under waterfalls, at the South Pole |
+| COOL | Cooling off in normal air, in the sea, under waterfalls, at the South Pole |
 | TOUCH | Her warmth on you, her hand, a hug, her lap |
 | SKIN | Her skin up close: ridges, pores, hair |
 | LIMITS | Where real physics would stop her: bones, ground, blood, heat, air |
@@ -73,6 +90,9 @@ fan-made mod and is not affiliated with or endorsed by the game's creator.
   Other mods need no code; see
   [docs/MODMENU_INTEGRATION.md](docs/MODMENU_INTEGRATION.md).
 - Adds a `Plugins:` line under the pause menu's Level/Seed/Mods/Env info.
+- A plugin that keeps its settings in its own config file can still show
+  chosen entries through a static `ModMenuEntries` list (LethalFantasy TTS
+  uses this for its on/off switch and volume).
 
 RealityCheck works without it – its settings are then only in the config file.
 
@@ -97,10 +117,15 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
 - `com.epicopy.realitycheck.cfg`
   - `[General] Units` – Metric, Imperial or Both
   - `[HUD]` – weight on the size bar, corner panel (`CornerPanelOnLook`), fun
-    facts and their position/interval
+    facts (`ShowTips`) and other popups (`ShowInfoPopups`), their position and
+    interval; the staring meter (`StaringMeter`, `StareZoomStrength`,
+    `StareDialogue`, `StareGrowth`) and the reset switches
+    (`ResetAchievements`, `ResetStaringStats`)
   - `[PausePanel] Show`
   - `[Feel]` – the bottom-left panel; `OnlyOnChange`, `BodyTimeScale` (how fast you heat up or
-    chill), `AirTemperatureOffset`, `BaseBreeze` (0 = still air)
+    chill), `AirTemperatureOffset`, `BaseBreeze` (0 = still air), her heat
+    (`HerHeatEffects`, `HerHeatModel`), her sweat (`HerSweat`,
+    `BigSweatDrops`), `ColdShiver`
   - `[Bodies]` – the natural height and weight of each character and of you
     (Akipo 1.62 m / 54 kg, Red 1.72 m / 66 kg, Blue 1.70 m / 64 kg – assumptions)
 - `com.epicopy.lfmodmenu.cfg` – tab title, hidden plugins, the `Plugins:` line

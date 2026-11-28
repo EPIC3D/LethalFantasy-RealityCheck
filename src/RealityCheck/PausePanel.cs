@@ -49,6 +49,7 @@ namespace RealityCheck
                 text.overflowMode = TextOverflowModes.Overflow;   // Ellipsis would cut ALL text after the first long line
                 if (root.GetComponent<RectMask2D>() == null) root.AddComponent<RectMask2D>(); // the panel frame clips anything that sticks out
                 HoverTip.Attach(text, Ui.FindCanvas(pm.parentGameObject.transform));
+                StareLabel.Attach(Ui.FindCanvas(pm.parentGameObject.transform), pm.debugTextMesh);
                 // Right column, used only in the expanded view.
                 var go2 = UnityEngine.Object.Instantiate(text.gameObject, text.transform.parent);
                 go2.name = "Text2";
@@ -71,6 +72,7 @@ namespace RealityCheck
             bool opening = show && !root.activeSelf;
             if (!show && expanded) SetExpanded(false);
             if (root.activeSelf != show) root.SetActive(show);
+            if (!show || !Plugin.StareOn.Value) StareLabel.Hide();
             if (opening)
             {
                 SoundPage.Snapshot();
@@ -232,7 +234,7 @@ namespace RealityCheck
             // Cut only before a section title, where the taller column is shortest.
             int Lines(int from, int to) { int n = 0; for (int i = from; i < to; i++) n += blocks[i].Split('\n').Length + 1; return n; }
             int cut = blocks.Length, best = int.MaxValue;
-            for (int i = 1; i < blocks.Length; i++)
+            for (int i = 2; i < blocks.Length; i++)   // block 0 is her name: keep a section with it
             {
                 if (!blocks[i].TrimStart('\n').StartsWith($"<color={Head}><b>")) continue;
                 int tallest = Math.Max(Lines(0, i), Lines(i, blocks.Length) + 2);
@@ -282,8 +284,10 @@ namespace RealityCheck
             var big = list.FirstOrDefault(x => x.name == Selected);
             if (big.name == null) big = list[0];
             UpdateCharButtons(list.Select(x => x.name).ToList(), big.name);
+            if (Plugin.StareOn.Value) StareLabel.Show(Stare.Line(big.name), expanded);
 
-            sb.Append($"<b>{big.name.ToUpperInvariant()}</b>  {Fmt.LikeHeight(big.s.Height)}  <color={Dim}>{Fmt.Length(big.s.Height, u)} · {Fmt.Factor(big.s.K)}</color>\n\n");
+            sb.Append($"<b>{big.name.ToUpperInvariant()}</b>  {Fmt.LikeHeight(big.s.Height)}  <color={Dim}>{Fmt.Length(big.s.Height, u)} · {Fmt.Factor(big.s.K)}</color>\n");
+            sb.Append("\n");
             switch (Page)
             {
                 case 0: SizePage(sb, big.name, big.s, u, false); YouPage(sb, big.name, big.s, u); break;
@@ -487,6 +491,7 @@ namespace RealityCheck
         private static void StompSection(StringBuilder sb, SizeStats s, WeightUnits u)
         {
             Section(sb, "STOMP");
+            Line(sb, "Each step", $"M {s.StepMagnitude:0.0}, felt {Fmt.Length(s.StepFeltDistance, u)} " + Ex(Fmt.QuakeWord(s.StepMagnitude)));
             double vr = s.StompSpeedReal, vf = s.StompSpeedFantasy;
             double er = s.StompEnergy(vr) / SizeStats.TntJoulePerTon, ef = s.StompEnergy(vf) / SizeStats.TntJoulePerTon;
             Line(sb, "Foot speed", RF(Fmt.Speed(vr, u), Fmt.LikeSpeed(vr), Fmt.Speed(vf, u), Fmt.LikeSpeed(vf)));
@@ -500,6 +505,7 @@ namespace RealityCheck
             Line(sb, "Footprint", layer < 0
                 ? $"<color={Bad}>punches through bedrock</color>"
                 : depth <= 0 ? "no dent" : $"{Fmt.Length(depth, u)} deep <color={Dim}>({(depth >= SizeStats.BedrockDepth ? "stopped by" : "in")} {SizeStats.Ground[layer].en})</color>");
+            Line(sb, "Footprint area", $"{Fmt.Area(s.SoleArea, u)} " + Ex(Fmt.LikeArea(s.SoleArea)));
             sb.AppendLine();
 
             Section(sb, "JUMP & JUMP STOMP");
@@ -555,24 +561,80 @@ namespace RealityCheck
             // Anime proportions: big eyes (~5 cm wide on a 1.62 m girl), small mouth (~4 cm).
             double eyeW = 0.031 * s.Height, eyeKg = 0.0075 * s.K * s.K * s.K, mouthW = 0.025 * s.Height;
             Pair(sb, "Eye (each)", Fmt.LikeLength(eyeW), Fmt.LikeMass(eyeKg), $"{Fmt.Length(eyeW, u)} wide · {Fmt.Mass(eyeKg, u)}");
-            Line(sb, "Mouth", $"{Fmt.Length(mouthW, u)} wide <color={Dim}>~{Fmt.LikeLength(mouthW)}</color>");
+            // Her mouth wide open (a yawn): ~4 cm wide, ~4.5 cm high at natural size – as an opening you know.
+            double openW = 0.04 * s.K, openH = 0.045 * s.K;
+            Line(sb, "Mouth (open)", Opening(openH) + $" <color={Dim}>{Fmt.Length(openW, u)} wide, {Fmt.Length(openH, u)} high</color>");
             double tear = 3e-8 * s.K * s.K * s.K; // one teardrop ~30 µL
             Line(sb, "Teardrop", $"{Fmt.Volume(tear, u)} <color={Dim}>~{Fmt.Lake(tear)}</color>");
             Line(sb, "Finger width", $"{Fmt.Length(s.FingerWidth, u)} <color={Dim}>~{Fmt.LikeLength(s.FingerWidth)}</color>");
             double tip = 1.5e-4 * s.K * s.K; // fingertip pad ~1.5 cm² at natural size
             Line(sb, "Fingertip", $"{Fmt.Area(tip, u)} <color={Dim}>~{Fmt.LikeArea(tip)}</color>");
             Line(sb, "Skin area", $"{Fmt.Area(s.SurfaceArea, u)} <color={Dim}>as big as {Fmt.LikeArea(s.SurfaceArea)}</color>");
+            // Lips: ~5 cm wide, ~10 cm² at natural size.
+            double lipW = 0.05 * s.K, lipA = 0.001 * s.K * s.K;
+            Line(sb, "Lips", $"{Fmt.Length(lipW, u)} wide " + Ex(Fmt.LikeLength(lipW)) + $" <color={Dim}>{Fmt.Area(lipA, u)}</color>");
+            // Her pinky nail: ~8 × 7 mm, ~0.4 mm thick.
+            double nailArea = 0.008 * 0.007 * s.K * s.K, nailThick = 0.0004 * s.K;
+            Line(sb, "Pinky nail", $"{Fmt.Area(nailArea, u)} " + Ex(Fmt.LikeArea(nailArea)) + $" <color={Dim}>{Fmt.Length(nailThick, u)} thick</color>");
             sb.Append('\n');
 
-            Section(sb, "VOLUME & BREATH");
-            Line(sb, "Body volume", $"{Fmt.Volume(s.Volume, u)} <color={Dim}>~{Fmt.LikeVolume(s.Volume)}</color>");
-            Line(sb, "Floating in sea", $"displaces {Fmt.Volume(s.SeaFloatDisplacedM3, u)} <color={Dim}>= {Fmt.Lake(s.SeaFloatDisplacedM3)}</color>");
-            Note(sb, $"sea water is denser than her body – {Fmt.Num(100 * s.SeaFreeboard)}% of her stays above the surface");
-            Line(sb, "Under the sea", $"displaces {Fmt.Volume(s.WaterDisplacedM3, u)} <color={Dim}>= {Fmt.Lake(s.WaterDisplacedM3)}</color>");
-            Line(sb, "Lungs", $"{Fmt.Volume(s.LungVolumeM3, u)} <color={Dim}>~{Fmt.LikeVolume(s.LungVolumeM3)}</color>");
-            Line(sb, "One breath", $"{Fmt.Volume(s.BreathM3, u)} <color={Dim}>~{Fmt.LikeVolume(s.BreathM3)}</color>");
-            Line(sb, "Breaths / min", RealFantasy(Fmt.Num(s.BreathRateReal), Fmt.Num(SizeStats.BreathsPerMin)));
         }
+
+        /// <summary>An opening of that height, as a hole you know.</summary>
+        private static string Opening(double h) =>
+            h < 0.1 ? "like a letterbox" : h < 0.4 ? "like a cat flap" : h < 0.8 ? "like a manhole" : h < 2.5 ? "like a doorway"
+            : h < 5 ? "like a garage door" : h < 9 ? "like a road tunnel" : h < 20 ? "like a hangar door" : h < 60 ? "like a big cave mouth"
+            : h < 150 ? "like a giant sinkhole" : h < 400 ? "like a canyon gap" : "like a mountain pass";
+
+        // What the planet can give: the world produces ~2 900 kcal of food a day per person (FAO food supply,
+        // before any waste) – ~23 trillion kcal a day for 8 billion people; all plant growth on Earth (~105 Gt of
+        // carbon a year, ~10 kcal per gram) is ~2.9 quadrillion kcal a day; everything alive (~550 Gt C) ~5.5e18 kcal.
+        private const double WorldFoodKcalDay = 2.32e13, BiosphereGrowthKcalDay = 2.9e15, BiosphereKcal = 5.5e18;
+
+        // Stores: the world keeps ~4 months of food in stock (grain etc.). Fresh water: rain refills
+        // ~42 000 km³ a year, people already use ~4 000 km³; lakes and rivers hold ~100 000 km³, groundwater ~10 million km³.
+        private const double FoodStockKcal = 0.33 * 365 * WorldFoodKcalDay;
+        private const double WaterFreeM3Day = (42_000e9 - 4_000e9) / 365, LakesM3 = 100_000e9, GroundM3 = 10_000_000e9;
+
+        /// <summary>How long the world could keep feeding her (all its food, then its food stocks).</summary>
+        internal static string FoodLasts(double kcalDay)
+        {
+            double deficit = kcalDay - WorldFoodKcalDay;
+            if (deficit <= 0) return kcalDay < 0.1 * WorldFoodKcalDay ? $"<color={Good}>for ever</color>" : $"<color={Warn}>for ever, with hunger</color>";
+            return $"<color={Bad}>{Duration(FoodStockKcal / deficit * 86400)}</color>";
+        }
+
+        /// <summary>How long Earth's fresh water could keep her drinking (rain first, then lakes and rivers).</summary>
+        internal static string WaterLasts(double m3Day)
+        {
+            double deficit = m3Day - WaterFreeM3Day;
+            if (deficit <= 0) return m3Day < 0.1 * WaterFreeM3Day ? $"<color={Good}>for ever</color>" : $"<color={Warn}>for ever, rivers low</color>";
+            return $"<color={Bad}>lakes dry in {Duration(LakesM3 / deficit * 86400)}</color>";
+        }
+
+        /// <summary>Her daily food as a share of humanity's food, or beyond that of the whole living world.</summary>
+        internal static string FeedShare(double kcalDay)
+        {
+            // Step by step: whose whole food supply (~2 900 kcal per person a day) she eats – a village,
+            // a city, a nation, a continent, then the planet.
+            double people = kcalDay / 2900, f = kcalDay / WorldFoodKcalDay;
+            if (kcalDay >= BiosphereGrowthKcalDay) return "more than all plant growth";
+            if (f >= 1) return f < 2 ? "all of humanity's food" : $"{Fmt.Num(f)}× humanity's food";
+            return "the food of " + Settlement(people);
+        }
+
+        /// <summary>Her daily food as a share of the world's food supply, or of all plant growth (tooltip).</summary>
+        internal static string FeedNumbers(double kcalDay) =>
+            kcalDay >= BiosphereGrowthKcalDay ? $"{Fmt.Num(kcalDay / BiosphereGrowthKcalDay)}× all plant growth on Earth, land and sea"
+            : $"{Fmt.Num(100 * kcalDay / WorldFoodKcalDay)}% of the world's food supply";
+
+        /// <summary>A settlement with that many people (each eating ~2 000 kcal a day).</summary>
+        internal static string Settlement(double people) =>
+            people < 8 ? "a family" : people < 60 ? "a hamlet" : people < 1_000 ? "a village" : people < 10_000 ? "a small town"
+            : people < 100_000 ? "a town" : people < 1_000_000 ? "a city" : people < 8_000_000 ? "a big city"
+            : people < 40_000_000 ? "a megacity like Tokyo" : people < 1e8 ? "a mid-sized nation" : people < 4e8 ? "a large nation"
+            : people < 9e8 ? "a continent like Europe" : people < 1.6e9 ? "a continent like Africa" : people < 5e9 ? "a continent like Asia"
+            : people < 8e9 ? "most of humanity" : people < 1.6e10 ? "all of humanity" : $"{Fmt.Num(people / 8e9)}× all of humanity";
 
         private static void FoodPage(StringBuilder sb, SizeStats s, WeightUnits u)
         {
@@ -581,6 +643,8 @@ namespace RealityCheck
             Section(sb, "FOOD PER DAY");
             Line(sb, "Big Macs", RF($"{Fmt.Num(r)} kcal", Fmt.Round(r / SizeStats.BigMacKcal), $"{Fmt.Num(f)} kcal", Fmt.Round(f / SizeStats.BigMacKcal)));
             Line(sb, "Humans", RF("", Fmt.Round(r / SizeStats.HumanBodyKcal), "", Fmt.Round(f / SizeStats.HumanBodyKcal)));
+            // A person eats ~2 000 kcal a day: her daily food feeds a whole settlement.
+            Line(sb, "Feeds", RF($"{Fmt.Num(r / 2000)} people", Settlement(r / 2000), $"{Fmt.Num(f / 2000)} people", Settlement(f / 2000)));
             Line(sb, "Blue whales", RF("", Fmt.Round(r / SizeStats.BlueWhaleKcal), "", Fmt.Round(f / SizeStats.BlueWhaleKcal)));
             double fr = r / SizeStats.FoodKcalPerKg, ff = f / SizeStats.FoodKcalPerKg;
             Line(sb, "Food weight", RF(Fmt.Mass(fr, u), Fmt.LikeMass(fr), Fmt.Mass(ff, u), Fmt.LikeMass(ff)));
@@ -594,7 +658,24 @@ namespace RealityCheck
             Section(sb, "DRINKING");
             double wr = s.WaterPerDayRealM3, wf = s.WaterPerDayM3(s.HeatRealW);
             Line(sb, "Water per day", RF(Fmt.Volume(wr, u), Fmt.Lake(wr), Fmt.Volume(wf, u), Fmt.Lake(wf)));
+            // A person drinks ~2.5 L a day: her water would serve a whole settlement.
+            Line(sb, "Quenches", RF($"{Fmt.Num(wr / 0.0025)} people", Settlement(wr / 0.0025), $"{Fmt.Num(wf / 0.0025)} people", Settlement(wf / 0.0025)));
             Line(sb, "In one go", $"{Fmt.Volume(s.DrinkM3, u)} <color={Dim}>~{Fmt.Lake(s.DrinkM3)}</color>");
+            // Alcohol (Widmark): grams = BAC(‰) × body mass × 0.55 (women). Beer: 0.5 L at 5% ≈ 20 g.
+            double BeerM3(double permille) => permille * s.Mass * 0.55 / 20 * 0.0005;
+            // All alcoholic drinks the world drinks in a year: ~35 billion L of pure alcohol (~28 000 kt).
+            // Compare once she needs a fair share of that (beer: 20 g alcohol per 0.5 L).
+            const double WorldAlcoholG = 2.8e13;
+            string Beer(double m3)
+            {
+                double grams = m3 / 0.0005 * 20, share = grams / WorldAlcoholG;
+                return share < 0.1 ? Fmt.Lake(m3)
+                    : share < 1 ? $"{Fmt.Num(100 * share)}% of all the alcohol the world drinks in a year"
+                    : $"{Fmt.Num(share)}× all the alcohol the world drinks in a year";
+            }
+            Line(sb, "Tipsy (0.5‰)", $"{Fmt.Volume(BeerM3(0.5), u)} of beer " + Ex(Beer(BeerM3(0.5))));
+            Line(sb, "Drunk (1‰)", $"{Fmt.Volume(BeerM3(1), u)} of beer " + Ex(Beer(BeerM3(1))));
+            Line(sb, "Very drunk (2‰)", $"{Fmt.Volume(BeerM3(2), u)} of beer " + Ex(Beer(BeerM3(2))));
         }
 
         /// <summary>Label + two example columns; the exact numbers go into the tooltip.</summary>
@@ -614,24 +695,46 @@ namespace RealityCheck
         {
             double head = s.EyeHeight;
             EnvInfo.Build(sb, s, u); // only when the level has Rain, Shoe, Sock or Stomach
+            Section(sb, "VOLUME & BREATH");
+            Line(sb, "Body volume", $"{Fmt.Volume(s.Volume, u)} <color={Dim}>~{Fmt.LikeVolume(s.Volume)}</color>");
+            Line(sb, "Floating in sea", $"displaces {Fmt.Volume(s.SeaFloatDisplacedM3, u)} <color={Dim}>= {Fmt.Lake(s.SeaFloatDisplacedM3)}</color>");
+            Note(sb, $"sea water is denser than her body – {Fmt.Num(100 * s.SeaFreeboard)}% of her stays above the surface");
+            Line(sb, "Under the sea", $"displaces {Fmt.Volume(s.WaterDisplacedM3, u)} <color={Dim}>= {Fmt.Lake(s.WaterDisplacedM3)}</color>");
+            Line(sb, "Lungs", $"{Fmt.Volume(s.LungVolumeM3, u)} <color={Dim}>~{Fmt.LikeVolume(s.LungVolumeM3)}</color>");
+            Line(sb, "One breath", $"{Fmt.Volume(s.BreathM3, u)} <color={Dim}>~{Fmt.LikeVolume(s.BreathM3)}</color>");
+            Line(sb, "Breaths / min", RealFantasy(Fmt.Num(s.BreathRateReal), Fmt.Num(SizeStats.BreathsPerMin)));
+            sb.AppendLine();
+
             Section(sb, "AIR AT HER HEAD");
             Line(sb, "Oxygen", $"{OxygenText(s)}  <color={Dim}>({Fmt.Num(s.HeadO2KPa)} kPa O2)</color>");
             Line(sb, "Temperature", $"{Fmt.Temp(Climate.TempAt(head), u)} " + Ex(Fmt.TempWord(Climate.TempAt(head))) + $" <color={Dim}>(feet {Fmt.Temp(Climate.TempAt(0), u)})</color>");
             Line(sb, "Air pressure", $"{Fmt.Num(SizeStats.PressureRatio(head) * 100)}% of sea level");
-            Line(sb, "Air cooling", $"{Fmt.Num(s.AirCoolingFactor * 100)}% of normal");
+            // Air cooling of her body (mid-height) vs. a normal woman at sea level: thin air cools less, cold air more.
+            double cool = s.AirCoolingFactor;
+            Line(sb, "Air cools her", (cool >= 1.05 ? Ex("better than at sea level", Good) + " – the cold beats the thin air"
+                : cool >= 0.95 ? Ex("like at sea level") + " – thin but cold air"
+                : Ex("worse than at sea level", Warn) + " – the air is too thin")
+                + $" <color={Dim}>{Fmt.Num(cool * 100)}% of a normal woman's air cooling</color>");
             sb.AppendLine();
 
             Section(sb, "BREATH & CLOUDS");
             double airC = SizeStats.AirTemperatureC(head);
             Line(sb, "Her breath", $"{Fmt.Temp(SizeStats.BreathC, u)}, humid, air {Fmt.Temp(airC, u)} " + Ex("steamy bathroom"));
             Line(sb, "Breath fogs", s.BreathFogs
-                ? $"<color={Warn}>yes – it fogs into a small cloud</color>"
+                ? $"<color={Warn}>yes</color> – " + Ex($"each breath a cloud like {Fmt.LikeVolume(s.BreathM3)}") + $" <color={Dim}>{Fmt.Volume(s.BreathM3, u)}</color>"
                 : $"no <color={Dim}>(fogs below {Fmt.Temp(7, u)})</color>");
             Line(sb, "Own cloud", $"{Power(s.HeatRealW)} rising heat " + CloudWord(s.HeatRealW));
             Line(sb, "In the clouds", head >= SizeStats.CloudBaseM
-                ? $"<color={Warn}>often – above the cloud base</color>"
+                ? Ex($"clouds drift around {CloudPart(SizeStats.CloudBaseM / s.Height)}", Warn) + (head > 12_000 ? ", her head above all weather" : "")
+                    + $" <color={Dim}>cloud base {Fmt.Length(SizeStats.CloudBaseM, u)}</color>"
                 : $"no <color={Dim}>(cloud base {Fmt.Length(SizeStats.CloudBaseM, u)})</color>");
         }
+
+        /// <summary>The part of her standing body at that share of her height.</summary>
+        private static string CloudPart(double f) =>
+            f < 0.015 ? "her toes" : f < 0.03 ? "her feet" : f < 0.05 ? "her ankles" : f < 0.2 ? "her calves" : f < 0.3 ? "her knees"
+            : f < 0.45 ? "her thighs" : f < 0.53 ? "her hips" : f < 0.62 ? "her waist" : f < 0.7 ? "her belly" : f < 0.8 ? "her chest"
+            : f < 0.85 ? "her shoulders" : "her neck";
 
         internal static string Power(double w) =>
             w < 1e3 ? Fmt.Num(w) + " W" : w < 1e6 ? Fmt.Num(w / 1e3) + " kW" : w < 1e9 ? Fmt.Num(w / 1e6) + " MW" : w < 1e12 ? Fmt.Num(w / 1e9) + " GW" : Fmt.Num(w / 1e12) + " TW";
@@ -652,6 +755,22 @@ namespace RealityCheck
             Line(sb, "One hair", $"{HairLike(hairD)} <color={Dim}>{Fmt.Length(hairD, u)} thick, {Fmt.Length(hairL, u)} long, {Fmt.Mass(hairKg, u)}</color>");
             Line(sb, "It holds", $"{Fmt.Mass(holdsKg, u)} " + Ex(Fmt.LikeMass(holdsKg)) +
                 (holdsKg >= Plugin.YouMass ? Ex("climbable", Good) : Ex("snaps under you", Warn)));
+            // Her lips: ~10 cm² at natural size, ~1.5 cm thick, very soft (~20 kPa, softer than skin).
+            // Standing on them (~15 kPa under your feet) you'd sink in about ¾ of their thickness, at most.
+            // On a thick soft layer the dent depends on YOUR footprint, not on how thick the layer is: your feet
+            // (~0.25 m, ~15 kPa) on ~20 kPa tissue sink ~15 cm at most – the same at any size of hers.
+            double lipThick = 0.015 * k, sinkLip = Math.Min(0.75 * lipThick, 0.15 * Plugin.YouHeight / 1.75);
+            Line(sb, "Lips", "smooth, " + Ex(sinkLip < 0.75 * lipThick ? "soft like a gel mattress" : "soft as a gel cushion") +
+                $" <color={Dim}>no hair, thin skin; standing on them you'd sink in {Fmt.Length(sinkLip, u)} ({Fmt.Length(lipThick, u)} of soft tissue down to the teeth)</color>");
+            // Her nail's surface: hard and smooth, with faint lengthwise ridges (~20 µm high at natural size).
+            double nailRidge = 0.00002 * k;
+            string nailFeel = nailRidge < 0.001 ? "hard and smooth, " + Ex("like glass")
+                : nailRidge < 0.005 ? "hard and smooth, " + Ex("like polished marble, faint grooves")
+                : nailRidge < 0.02 ? "hard and slick, " + Ex("grooves you feel underfoot")
+                : nailRidge < 0.1 ? "hard and slick, " + Ex("long ridges like speed bumps")
+                : nailRidge < 0.4 ? "hard, " + Ex("long ridges like kerbs")
+                : "hard, " + Ex("long ridges like low walls");
+            Line(sb, "Nail surface", nailFeel + $" <color={Dim}>ridges {Fmt.Length(nailRidge, u)} high</color>");
         }
 
         private static void TouchPage(StringBuilder sb, SizeStats s, WeightUnits u)
@@ -665,20 +784,42 @@ namespace RealityCheck
             double armR = s.RadiantWm2(0.4 * s.Height, skinR), armF = s.RadiantWm2(0.4 * s.Height, skinF);
             double nearR = s.RadiantWm2(0, skinR), nearF = s.RadiantWm2(0, skinF);
             Line(sb, "At arm's length", RF($"{Fmt.Num(armR)} W/m²", Warmth(armR), $"{Fmt.Num(armF)} W/m²", Warmth(armF)));
-            Line(sb, "Right next to her", RF($"{Fmt.Num(nearR)} W/m²", Warmth(nearR), $"{Fmt.Num(nearF)} W/m²", Warmth(nearF)));
+            // Up close (within ~1 m) her skin fills half your sky: the glow can't get stronger than that, at any size –
+            // it's the warmth of a 34 °C wall. What grows with her is the warm air layer rising along her skin.
+            Line(sb, "Within 1 m", RF($"{Fmt.Num(nearR)} W/m² – the most it gets", Warmth(nearR), $"{Fmt.Num(nearF)} W/m² – the most it gets", Warmth(nearF)));
+            double layer = Math.Max(0.01, 0.02 * s.Height), airC0 = Climate.TempAt(0);
+            double layerC = airC0 + 0.5 * (skinR - airC0);
+            Line(sb, "Warm air on her", $"{Fmt.Temp(layerC, u)} " + Ex(layerC >= 28 ? "a hot summer day" : layerC >= 20 ? "a warm room" : "a mild spring day") +
+                $" <color={Dim}>a layer {Fmt.Length(layer, u)} thick rising along her skin; air here {Fmt.Temp(airC0, u)}</color>");
             sb.AppendLine();
 
             Section(sb, "TOUCH & HUG");
             double ph = Plugin.YouHeight;
-            Line(sb, "Her palm", $"covers {Fmt.Num(100 * s.PalmCoverage(ph))}% of you <color={Dim}>{Fmt.Area(s.PalmArea, u)}</color>");
+            // Her palm: how many of you could stand on it (a person takes ~0.45 × 0.3 m, scaled with you).
+            double standing = s.PalmArea / (0.135 * ph * ph / (1.75 * 1.75));
+            Line(sb, "On her palm", (standing >= 1.5 ? $"{Fmt.Num(standing)} of you could stand" : standing >= 0.7 ? "just room for you" : "not even you fit")
+                + $" <color={Dim}>{Fmt.Area(s.PalmArea, u)}</color>");
+            // Her fingertip (~1.5 cm pad): what of you it covers, and how hard a gentle touch (~1 N, ×k³ in fantasy) presses.
+            double pad = 0.015 * s.K, pokeKg = 0.1 * s.K * s.K * s.K;
+            string covers = pad >= ph ? "all of you" : pad >= 0.5 * ph ? "most of you" : pad >= 0.25 * ph ? "your chest" : pad >= 0.1 * ph ? "your face" : "a hand";
+            Line(sb, "Her fingertip", $"covers {covers}, {Fmt.Temp(skinR, u)} " + Ex($"a gentle touch weighs like {Fmt.LikeMass(pokeKg)}") +
+                $" <color={Dim}>pad {Fmt.Length(pad, u)} wide, ~{Fmt.Mass(pokeKg, u)} (fantasy)</color>");
             Line(sb, "Her skin", RF(Fmt.Temp(skinR, u), SkinWord(skinR), Fmt.Temp(skinF, u), SkinWord(skinF)));
-            Line(sb, "Her hand", RF("", HandWord(skinR), "", HandWord(skinF)));
+            // Her cupped hands hold ~0.3 L at natural size (k³): as a space you'd sit in.
+            double cup = 0.0003 * s.K * s.K * s.K;
+            Line(sb, "Her cupped hands", $"{HandWord(skinR)}, " + Ex($"room like {Fmt.LikeVolume(cup)}") + $" <color={Dim}>{Fmt.Volume(cup, u)}</color>");
             Line(sb, "Her foot", $"{Fmt.Temp(skinR - 5, u)} (R) / {Fmt.Temp(skinF - 5, u)} (F) " + Ex("cooler than a hand"));
             Line(sb, "On her chest", $"{Fmt.Temp(skinR + 0.5, u)}, warmest <color={Dim}>her breathing lifts you {Fmt.Length(s.ChestRiseM, u)}</color>");
             Note(sb, $"heartbeat: {Fmt.Num(s.HeartRateReal)} bpm (R) / {Fmt.Num(SizeStats.HeartRateBpm)} bpm (F) – a deep, slow thump");
             Line(sb, "In her lap", $"{Fmt.Temp(skinR - 1.5, u)}, soft <color={Dim}>thigh {Fmt.Length(s.PartLength(3) * 0.5, u)} long, soft and firm</color>");
             Line(sb, "Under her sole", $"{Fmt.Temp(skinR - 5, u)}, dark <color={Dim}>humid, almost airless</color>");
-            Line(sb, "A hug", RF("", HugWord(skinR, s.PalmCoverage(ph) >= 1), "", HugWord(skinF, s.PalmCoverage(ph) >= 1)));
+            Line(sb, "A hug", RF("", HugWord(skinR, s.PalmCoverage(ph) >= 1), "", HugWord(skinF, s.PalmCoverage(ph) >= 1)) +
+                $" <color={Dim}>{HugSize(s.Height / ph)}</color>");
+            // A kiss on the cheek: how it feels to you – her lips' warmth and softness, nothing more.
+            double lipC = skinR + 1, lips = 0.05 * s.K;
+            string lipsCover = lips >= ph ? "all of you" : lips >= 0.5 * ph ? "half of you" : lips >= 0.25 * ph ? "your head and chest" : lips >= 0.1 * ph ? "your face" : "your cheek";
+            Line(sb, "A kiss", $"warm and very soft " + Ex(lips >= 0.25 * ph ? "like sinking into a warm waterbed" : "like a warm, soft pillow") +
+                $" <color={Dim}>{Fmt.Temp(lipC, u)}, her lips cover {lipsCover}</color>");
             sb.AppendLine();
 
 
@@ -739,6 +880,13 @@ namespace RealityCheck
             // Cooling is always real physics; her heat is (R) whale-like metabolism or (F) every cell like ours.
             double rRest = s.NetHeat(s.HeatKleiberW * SizeStats.RestShare), fRest = s.NetHeat(s.HeatRealW * SizeStats.RestShare);
             double rSwim = s.NetHeat(s.HeatKleiberW * SizeStats.SwimShare), fSwim = s.NetHeat(s.HeatRealW * SizeStats.SwimShare);
+            double rWalk = s.NetHeat(s.HeatKleiberW), fWalk = s.NetHeat(s.HeatRealW);
+            // The everyday baseline: mild, still air, sweating freely.
+            Section(sb, $"IN NORMAL AIR ({Fmt.Temp(SizeStats.AmbientK - 273.15, u)}, calm)");
+            CoolLine(sb, "Resting", s.NonEvapW + s.MaxEvapW, rRest, fRest);
+            CoolLine(sb, "Walking", s.NonEvapW + s.MaxEvapW, rWalk, fWalk);
+            sb.AppendLine();
+
             Section(sb, $"IN THE SEA ({Fmt.Temp(SizeStats.SeaC, u)})");
             CoolLine(sb, "Floating", s.SeaCoolingW(false), rRest, fRest);
             CoolLine(sb, "Swimming", s.SeaCoolingW(true), rSwim, fSwim);
@@ -751,7 +899,6 @@ namespace RealityCheck
 
             Section(sb, $"AT THE SOUTH POLE ({Fmt.Temp(SizeStats.PoleC, u)}, windy)");
             CoolLine(sb, "Standing", s.PoleCoolingW, rRest, fRest);
-            double rWalk = s.NetHeat(s.HeatKleiberW), fWalk = s.NetHeat(s.HeatRealW);
             CoolLine(sb, "Walking", s.PoleCoolingW, rWalk, fWalk);
         }
 
@@ -771,6 +918,10 @@ namespace RealityCheck
             Section(sb, "BODY HEAT (walking)");
             Line(sb, "Heat output", RF(Power(r), Fmt.LikePower(r), Power(f), Fmt.LikePower(f)));
             Note(sb, $"continuous (per second); per day {Fmt.Tnt(r * 86400 / SizeStats.TntJoulePerTon)} (R) / {Fmt.Tnt(f * 86400 / SizeStats.TntJoulePerTon)} (F)");
+            // Home heating needs ~9 MWh a year per person (~1 kW on average): a year of her body heat
+            // would heat a whole settlement for that year.
+            // A home (~2.5 people) needs ~2.5 kW on average over the year.
+            Line(sb, "Heats for a year", RF($"{Fmt.Num(r / 2500)} homes", Settlement(r / 1000), $"{Fmt.Num(f / 2500)} homes", Settlement(f / 1000)));
             // Air flowing past her (light 3 m/s breeze) carries the heat away: ΔT = P / (ρ·c·v·A), A = her front.
             double front = 0.25 * s.Height * s.Height, flow = SizeStats.Density(s.Height / 2) * 1005 * 3 * front;
             Line(sb, "Air around her", RF($"+{Fmt.Num(r / flow)} °C", HeatWord(r / flow), $"+{Fmt.Num(f / flow)} °C", HeatWord(f / flow)));
@@ -878,6 +1029,11 @@ namespace RealityCheck
         private static string HugWord(double skinC, bool wraps) =>
             skinC < 37 ? (wraps ? "a warm duvet" : "a warm hug") : skinC < 42 ? "a hot bath" : "a sauna – unbearable";
 
+        /// <summary>How a hug feels in size, from her height over yours.</summary>
+        private static string HugSize(double ratio) =>
+            ratio < 1.5 ? "arms around you" : ratio < 5 ? "wrapped up whole" : ratio < 30 ? "like a warm room closing around you"
+            : ratio < 300 ? "like a warm hall folding in" : ratio < 3000 ? "like a warm valley closing in" : "like warm hills folding around you";
+
         internal static string Warmth(double wm2) =>
             wm2 < 10 ? "not noticeable" :
             wm2 < 25 ? "faint, like a sunny wall" :
@@ -946,7 +1102,7 @@ namespace RealityCheck
         internal static string Sinking(SizeStats s, WeightUnits u)
         {
             var (depth, layer) = s.SinkDepth();
-            if (layer < 0) return $"<color={Bad}>through bedrock</color>";
+            if (layer < 0) return $"<color={Bad}>through bedrock</color> <color={Dim}>her feet press {Fmt.Num(s.GroundPressurePa / (SizeStats.GraniteStrengthMPa * 1e6))}× what granite can bear – no floor stops her, she keeps sinking</color>";
             var g = SizeStats.Ground[layer];
             if (depth <= 0) return $"<color={Good}>not at all</color> <color={Dim}>{g.en} holds</color>";
             string body = depth < s.AnkleHeight ? "below her ankles"
@@ -992,13 +1148,11 @@ namespace RealityCheck
             Note(sb, Lag(s.NerveDelay));
             Line(sb, "Voice",
                 (s.VoiceHz < 20 ? $"<color={Bad}>infrasound</color> <color={Dim}>{Fmt.Num(s.VoiceHz)} Hz</color>" : $"{Fmt.Num(s.VoiceHz)} Hz"));
-            Line(sb, "Step tremor", $"M {s.StepMagnitude:0.0}, felt {Fmt.Length(s.StepFeltDistance, u)} " + Ex(Fmt.QuakeWord(s.StepMagnitude)));
             Line(sb, "Real motion", $"{Fmt.Num(s.SlowMotion)}× slower");
-            sb.AppendLine();
-            // Bones, ground and heat all give out near ×6–7 of her natural height.
-            double maxH = MaxWorkingHeight(s.BaseHeight);
-            Line(sb, "Largest possible", $"~{Fmt.Length(maxH, u)} " + Ex("limping, at the edge") +
-                $" <color={Dim}>bones, ground and heat all fail just above; not sustainable for long in this body shape</color>");
+            Line(sb, "Feeding her", RF(FeedNumbers(s.KcalWhale), FeedShare(s.KcalWhale), FeedNumbers(s.KcalReal), FeedShare(s.KcalReal)));
+            Line(sb, "Food would last", RF("", FoodLasts(s.KcalWhale), "", FoodLasts(s.KcalReal)));
+            double wr = s.WaterPerDayRealM3, wf = s.WaterPerDayM3(s.HeatRealW);
+            Line(sb, "Water would last", RF($"{Fmt.Volume(wr, u)}/day", WaterLasts(wr), $"{Fmt.Volume(wf, u)}/day", WaterLasts(wf)));
         }
 
         /// <summary>The largest height a human-shaped body could just about work at (~90% of the bone limit).</summary>

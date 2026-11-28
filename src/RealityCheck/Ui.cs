@@ -121,6 +121,9 @@ namespace RealityCheck
         /// <summary>True while a crafting / cauldron / enchanting grid menu is open (checked at most twice a second).</summary>
         public static bool CraftingOpen()
         {
+            // The bag (Tab): stats and enchantments in the middle of the screen.
+            var gui = GameUI.Instance;
+            if (gui != null && gui.bagCanvas != null && gui.bagCanvas.enabled) return true;
             if (Time.unscaledTime < nextMenuCheck) return menuOpen;
             nextMenuCheck = Time.unscaledTime + 0.5f;
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
@@ -140,13 +143,24 @@ namespace RealityCheck
         {
             var rt = (RectTransform)root.transform;
             Vector2 a = rt.anchorMax;                       // PlacePopup set a box; use its outer corner
+            bool centred = rt.anchorMin.x < 0.5f && a.x > 0.5f;   // a box across the middle: keep it centred
             bool right = a.x > 0.5f, top = a.y > 0.5f;
-            Vector2 corner = new Vector2(right ? rt.anchorMax.x : rt.anchorMin.x, top ? rt.anchorMax.y : rt.anchorMin.y);
+            Vector2 corner = new Vector2(centred ? 0.5f : right ? rt.anchorMax.x : rt.anchorMin.x, top ? rt.anchorMax.y : rt.anchorMin.y);
             Vector2 size = text.GetPreferredValues(text.text, width - 32, 0);
             rt.anchorMin = rt.anchorMax = corner;
-            rt.pivot = new Vector2(right ? 1 : 0, top ? 1 : 0);
+            rt.pivot = new Vector2(centred ? 0.5f : right ? 1 : 0, top ? 1 : 0);
             rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(width, size.y + 24);
+            if (centred)
+            {
+                // Centred: the box hugs the text and the text is centred too.
+                text.alignment = TMPro.TextAlignmentOptions.Center;
+                rt.sizeDelta = new Vector2(Mathf.Min(size.x + 32, width), size.y + 24);
+            }
+            else
+            {
+                text.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+                rt.sizeDelta = new Vector2(width, size.y + 24);
+            }
         }
 
         /// <summary>
@@ -179,6 +193,7 @@ namespace RealityCheck
                 TipPosition.BottomLeft => (new Vector2(0.01f, 0.32f), new Vector2(0.30f, 0.45f)),
                 TipPosition.BottomRight => (new Vector2(0.70f, 0.32f), new Vector2(0.99f, 0.45f)),
                 TipPosition.AboveHotbar => (new Vector2(0.30f, 0.19f), new Vector2(0.70f, 0.29f)),
+                TipPosition.AboveDialogue => (new Vector2(0.345f, 0.255f), new Vector2(0.655f, 0.30f)), // just above the dialogue box
                 _ => (new Vector2(0.74f, 0.82f), new Vector2(0.99f, 0.97f)), // top right
             };
             rt.anchorMin = a.min;

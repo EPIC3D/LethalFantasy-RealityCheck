@@ -56,6 +56,24 @@ The "largest possible" size shown in game is 90% of the bone limit.
   absorption, thinner air at height; voice pitch ∝ 1/k.
 - **Throws:** quadratic air drag, integrated step by step with air density
   changing with height.
+- **Her rain:** the sweat she evaporates (`W / L`, L = 2.43 MJ/kg) rises in her
+  plume and falls back on a circle of radius `max(1 km, her height)`:
+  `mm/h = (W / L) · 3600 / (π · R²)`. Below 0 °C it falls as snow. Sweat that
+  cannot evaporate drips off; a step shakes a short shower off her legs.
+- **Her sweat:** she sweats only what her heat balance needs, up to the
+  evaporation limit of her skin; her core temperature follows
+  `ΔT = (P_made − P_lost) · dt / (c_body · m)`.
+- **Footprints:** crushing the ground turns the step's work into heat,
+  `ΔT ≈ p / (ρ·c)` with rock/soil `ρ·c ≈ 2.2 MJ/(m³·K)`; a print cools in
+  minutes when small, up to half an hour when huge.
+- **Her body as warm spheres:** each body part (and each toe) is a 34 °C sphere
+  of a fixed share of her height; their view factors add up for her radiant
+  warmth on you.
+- **Fires:** the anvil forge (~600 W/m² at 1 m) and the cauldron (~350 W/m²)
+  fall off with `1 / d²`.
+- **Your body:** heat made ∝ k^2.25 (activity from your stamina bar, up to
+  ×6 when it runs empty), lost over skin ∝ k², stored in a body ∝ k³ – a
+  shrunk you chills and warms like a mouse.
 
 ## Fun facts (not used in the calculations)
 

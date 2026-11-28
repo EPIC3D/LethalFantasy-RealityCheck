@@ -441,14 +441,19 @@ namespace RealityCheck
             (443, "Empire State"),
             (634, "Tokyo Skytree"),
             (828, "Burj Khalifa"),
+            (1_085, "Table Mountain"),
+            (1_281, "Mount Vesuvius"),
+            (2_917, "Mount Olympus"),
             (3_776, "Mount Fuji"),
             (4_478, "Matterhorn"),
             (4_808, "Mont Blanc"),
+            (5_895, "Kilimanjaro"),
             (6_190, "Denali"),
             (8_849, "Mount Everest"),
             (11_000, "airliner height"),
             (18_000, "Concorde height"),
             (20_000, "ozone layer"),
+            (32_000, "weather balloon peak"),
             (39_000, "record skydive"),
             (50_000, "stratosphere top"),
             (100_000, "edge of space"),
@@ -548,9 +553,11 @@ namespace RealityCheck
         /// <summary>An example as a noun phrase: "a townhouse", "the Eiffel Tower", "Mount Fuji".</summary>
         internal static string WithArticle(string en)
         {
-            if (en.StartsWith("a ") || en.StartsWith("an ") || en.StartsWith("the ")) return en;
+            if (en.Length == 0 || char.IsDigit(en[0]) || en.StartsWith("a ") || en.StartsWith("an ") || en.StartsWith("the ")) return en;
             if (char.IsUpper(en[0]))
-                return en.StartsWith("Mount") || en.StartsWith("Mont") || en == "Big Ben" || en == "Denali" ? en : "the " + en;
+                return en.StartsWith("Mount") || en.StartsWith("Mont") || en == "Big Ben" || en == "Denali" || en == "Kilimanjaro" || en == "Table Mountain" ? en : "the " + en;
+            if (en.Contains("height") || en.Contains("layer") || en.Contains("top") || en.Contains("peak") || en.Contains("space") || en.Contains("skydive"))
+                return "the " + en;
             return ("aeiou".IndexOf(en[0]) >= 0 ? "an " : "a ") + en;
         }
         public static string LikeMass(double kg) => Nearest(Masses, kg);

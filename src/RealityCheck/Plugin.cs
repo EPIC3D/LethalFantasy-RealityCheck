@@ -7,24 +7,29 @@ using UnityEngine;
 namespace RealityCheck
 {
     public enum WeightUnits { Metric, Imperial, Both }
-    public enum TipPosition { UnderSizeBar, TopRight, BottomLeft, BottomRight, AboveHotbar }
+    public enum TipPosition { UnderSizeBar, TopRight, BottomLeft, BottomRight, AboveHotbar, AboveDialogue }
+    public enum HeatModel { Real, Fantasy }
+
 
     [BepInPlugin(Guid, Name, Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> HudWeight;
         internal static ConfigEntry<WeightUnits> Units;
-        internal static ConfigEntry<bool> HudPanelEnabled, HudTips, HudOnLook;
+        internal static ConfigEntry<bool> HudPanelEnabled, HudTips, HudInfo, HudOnLook;
         internal static ConfigEntry<float> TickerInterval;
         internal static ConfigEntry<TipPosition> TipPosition;
-        internal static ConfigEntry<bool> FeelEnabled, FeelOnChange;
+        internal static ConfigEntry<HeatModel> HeatModelSetting;
+        internal static ConfigEntry<bool> FeelEnabled, FeelOnChange, HeatGameplay;
         internal static ConfigEntry<float> AmbientOffsetC, BodyTimeScale, BaseWind;
+        internal static ConfigEntry<bool> ColdShiver, SweatDropsOn, HerSweat, StareOn, StareDialogue, StareGrowth;
+        internal static ConfigEntry<float> StareZoomStrength;
         internal static ConfigEntry<bool> PanelEnabled;
         internal static ConfigEntry<float> AkipoHeight, AkipoMass, RedHeight, RedMass, BlueHeight, BlueMass;
         internal static ConfigEntry<float> PlayerHeight, PlayerMass;
@@ -37,15 +42,32 @@ namespace RealityCheck
             Units = Config.Bind("General", "Units", WeightUnits.Metric, "Units everywhere: Metric (m, kg), Imperial (ft, lb) or Both.");
             HudPanelEnabled = Config.Bind("HUD", "ShowCornerPanel", true, "Small comparison panel in the bottom-right corner during gameplay.");
             HudOnLook = Config.Bind("HUD", "CornerPanelOnLook", true, "Show the corner panel only while you look at a giantess (and a moment after).");
-            HudTips = Config.Bind("HUD", "ShowTips", true, "A fun-fact popup now and then.");
+            HudTips = Config.Bind("HUD", "ShowTips", true, "Fun facts: a comparison popup now and then.");
+            HudInfo = Config.Bind("HUD", "ShowInfoPopups", true, "Other popups: growth milestones and replies to her dialogue.");
+            // Buttons: switch on to reset; they switch themselves back off.
+            var resetAch = Config.Bind("HUD", "ResetAchievements", false, "Switch on to reset the achievements (Stiff Neck, Aching Feet, Everything Hurts, Worth It?, Too Hot to Handle).");
+            resetAch.SettingChanged += (_, __) => { if (resetAch.Value) { Stare.ResetAchievements(); resetAch.Value = false; } };
+            if (resetAch.Value) resetAch.Value = false;
+            var resetStare = Config.Bind("HUD", "ResetStaringStats", false, "Switch on to reset the staring meter (time, longest stare, ranks).");
+            resetStare.SettingChanged += (_, __) => { if (resetStare.Value) { Stare.ResetStats(); resetStare.Value = false; } };
+            if (resetStare.Value) resetStare.Value = false;
+            StareOn = Config.Bind("HUD", "StaringMeter", true, "Right click toggles staring (a small zoom): while on and looking at a giantess, the staring meter counts (shown in the pause menu).");
+            StareGrowth = Config.Bind("HUD", "StareGrowth", true, "While you stare at her, her growth bar fills faster (her passive growth is boosted more and more the longer one stare lasts, scaled by your staring rank: none as a Passer-by, full at the top); a new rank or achievement gives her a blessing-sized burst of growth.");
+            StareDialogue = Config.Bind("HUD", "StareDialogue", true, "After a while of staring she notices and says one of her own staring lines.");
+            StareZoomStrength = Range("HUD", "StareZoomStrength", 100f, 0f, 100f, "How much of the earned staring zoom to use, in % (the zoom itself grows with your rank: 55° at first, 10° at the top).");
             FeelEnabled = Config.Bind("Feel", "Show", true, "Bottom-left: how warm it feels to you and how your body copes.");
+            HeatGameplay = Config.Bind("Feel", "HerHeatEffects", true, "Her body heat builds up on the map, draws wind towards her, and too much of it makes you faint (screen effect only, no damage).");
+            HeatModelSetting = Config.Bind("Feel", "HerHeatModel", HeatModel.Real, "Her body heat on the map: Real = whale-like slow metabolism (hardly felt), Fantasy = every cell works like ours (her heat builds up, she can overheat).");
             FeelOnChange = Config.Bind("Feel", "OnlyOnChange", true, "Show the bottom-left panel only when your state changes, while a giantess warms or blows on you, or when it is dangerous.");
             BodyTimeScale = Range("Feel", "BodyTimeScale", 5f, 1f, 100f,
                 "How fast your body heats up and chills compared to real time (the game day is ~80× faster).");
+            HerSweat = Config.Bind("Feel", "HerSweat", true, "Her sweat reaches you: rain from her sweat plume and showers shaken off her legs when she steps.");
+            SweatDropsOn = Config.Bind("Feel", "BigSweatDrops", false, "Big sweat drops fall from her feet, calves and hands while she drips (the giant-feet level's drops, harmless; not realistic – real drops stay ~5 mm).");
+            ColdShiver = Config.Bind("Feel", "ColdShiver", true, "The view shivers when your body is chilled (hypothermia).");
             BaseWind = Range("Feel", "BaseBreeze", 0f, 0f, 15f, "Everyday breeze in m/s (stronger higher up and in rain). 0 = still air.");
             AmbientOffsetC = Range("Feel", "AirTemperatureOffset", 0f, -20f, 20f, "Shift the map's air temperature (°C). The base follows the map and the time of day.");
-            TipPosition = Config.Bind("HUD", "TipPosition", RealityCheck.TipPosition.TopRight, "Where the fun-fact popup appears.");
-            TickerInterval = Range("HUD", "TipInterval", 30f, 5f, 300f, "Seconds between two scrolling fun facts.");
+            TipPosition = Config.Bind("HUD", "PopupPosition", RealityCheck.TipPosition.AboveDialogue, "Where the fun-fact popup appears (default: just above the dialogue box).");
+            TickerInterval = Range("HUD", "FunFactEverySeconds", 40f, 5f, 600f, "Seconds between two fun facts.");
 
             PanelEnabled = Config.Bind("PausePanel", "Show", true, "Show the comparison panel in the pause menu.");
 
@@ -63,6 +85,12 @@ namespace RealityCheck
             PlayerMass = Range("Bodies", "PlayerMass", 75f, 35f, 160f, "Your weight in kg.");
 
             Config.SettingChanged += (_, __) => { HudPanel.Invalidate(); HudPatch.Clear(); };
+            // Own host object: the BepInEx manager object does not get Update calls in this game.
+            var host = new GameObject("RealityCheck_Host") { hideFlags = HideFlags.HideAndDontSave };
+            DontDestroyOnLoad(host);
+            host.AddComponent<Shiver>();
+            host.AddComponent<SweatDrops>();
+            host.AddComponent<StareZoom>();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }

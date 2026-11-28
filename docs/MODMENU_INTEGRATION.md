@@ -106,3 +106,16 @@ REALITY CHECK             ← next mod (mods sorted by Name, A→Z)
 - Text fields for `string` settings and key-binding capture for `KeyboardShortcut`.
 - A per-entry "hidden"/"advanced" marker (e.g. via a tag object in `ConfigDescription`).
 - Refreshing the rows when a value changes from code while the tab is open.
+
+## Settings in your own config file
+
+If your plugin binds its settings to a `ConfigFile` of its own (not the plugin's `Config`), the tab
+cannot see them. Expose the entries you want shown through a static property or field named
+`ModMenuEntries` on your plugin class – still no reference to LFModMenu.dll:
+
+```csharp
+public static IEnumerable<ConfigEntryBase> ModMenuEntries =>
+    Cfg == null ? new ConfigEntryBase[0] : new ConfigEntryBase[] { Cfg.Enabled, Cfg.Volume };
+```
+
+The usual type rules apply (bool, enum, ranged numbers). Missing or failing lists are ignored.

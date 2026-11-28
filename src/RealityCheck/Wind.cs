@@ -21,7 +21,9 @@ namespace RealityCheck
             (HumanBodyBones.Hips, 0.1, "hips"), (HumanBodyBones.Chest, 0.1, "body"), (HumanBodyBones.Head, 0.07, "head"),
         };
 
-        private static readonly Dictionary<Transform, Vector3> last = new Dictionary<Transform, Vector3>();
+        private static readonly string[] ToeNames = { "big toe", "second toe", "middle toe", "fourth toe", "little toe" };
+
+        private static readonly Dictionary<Transform, (Vector3 pos, float time)> last = new Dictionary<Transform, (Vector3, float)>();
 
         /// <summary>
         /// Strongest air movement at the player from her moving body (m/s) and which part caused it.
@@ -37,17 +39,21 @@ namespace RealityCheck
             {
                 Transform t = animator.GetBoneTransform(bone);
                 if (t == null) continue;
-                Vector3 now = t.position - player;   // relative to you: if she carries you, the air moves with you
-                if (last.TryGetValue(t, out var before))
+                // Her bone's own motion: you walking past her is no wind (when she carries you, the panel ignores it).
+                Vector3 now = t.position;
+                float time = Time.unscaledTime;
+                // Only compare with the previous frame: an old sample (another giantess was nearest meanwhile,
+                // a scene change, a teleport) would read as a huge speed.
+                if (last.TryGetValue(t, out var before) && time - before.time < 0.25f)
                 {
-                    double v = Vector3.Distance(now, before) * metresPerUnit / dt;
+                    double v = Vector3.Distance(now, before.pos) * metresPerUnit / dt;
                     double r = radius * height;
-                    double d = Math.Max(0, now.magnitude * metresPerUnit - r);
+                    double d = Math.Max(0, (now - player).magnitude * metresPerUnit - r);
                     double f = r / (r + d);
                     double here = v * f * f;
                     if (here > best) { best = here; bestPart = name; }
                 }
-                last[t] = now;
+                last[t] = (now, time);
             }
             return (best, bestPart);
         }
@@ -116,18 +122,41 @@ namespace RealityCheck
                 double surface = x - r;
                 if (surface < closest) { closest = surface; part = name; }
             }
+            // Five toes per foot: the rig has one toe bone (ball of the foot), so the toes are laid out in a row in
+            // front of it, the big toe on the inner side (towards the other foot).
+            Transform lf = animator.GetBoneTransform(HumanBodyBones.LeftFoot), lt = animator.GetBoneTransform(HumanBodyBones.LeftToes);
+            Transform rf = animator.GetBoneTransform(HumanBodyBones.RightFoot), rt = animator.GetBoneTransform(HumanBodyBones.RightToes);
+            if (lf != null && lt != null && rf != null && rt != null)
+                foreach (var (foot, toes, other) in new[] { (lf, lt, rt), (rf, rt, lt) })
+                {
+                    Vector3 fwd = toes.position - foot.position; fwd.y = 0;
+                    Vector3 inner = other.position - toes.position; inner.y = 0;
+                    if (fwd.sqrMagnitude < 1e-8f || inner.sqrMagnitude < 1e-8f) continue;
+                    fwd.Normalize(); inner = Vector3.ProjectOnPlane(inner, fwd).normalized;
+                    float hu = (float)(height / mpu);                 // her height in game units
+                    for (int i = 0; i < 5; i++)
+                    {
+                        double r = (i == 0 ? 0.011 : 0.0075 - 0.0008 * i) * height;
+                        Vector3 c = toes.position + fwd * hu * (0.022f - 0.004f * i) + inner * hu * (0.022f - 0.011f * i);
+                        double x = Math.Max(r * 1.0001, Vector3.Distance(player, c) * mpu);
+                        view += 0.5 * (r / x) * (r / x);
+                        if (x - r < closest) { closest = x - r; part = ToeNames[i]; }
+                    }
+                }
             return (full * Math.Min(0.5, view), Math.Max(0, closest), part);
         }
 
         /// <summary>
         /// Her calm exhale at your distance (m/s). Real: breath volume ∝ k³ through nostrils ∝ k², over a breath
-        /// ∝ √k long, so the jet speed at her nose ≈ 1.2 m/s × √k; it weakens as 6 × opening / distance.
+        /// ∝ √k long, so the jet speed at her nose ≈ 1.2 m/s × √k. A breath is a puff, not a steady jet:
+        /// it weakens with the square of (6 × opening / distance).
         /// </summary>
         public static double FromBreath(SizeStats s, double mouthDistance)
         {
             double v0 = 1.2 * Math.Sqrt(s.K);
             double opening = 0.012 * s.Height;
-            return v0 * Math.Min(1, 6 * opening / Math.Max(mouthDistance, 0.01));
+            double reach = 6 * opening / Math.Max(mouthDistance, 0.01);
+            return v0 * Math.Min(1, reach * reach);
         }
     }
 }
