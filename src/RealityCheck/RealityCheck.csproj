@@ -6,7 +6,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>realitycheck</AssemblyName>
     <RootNamespace>RealityCheck</RootNamespace>
-    <Version>0.3.1</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
   <PropertyGroup>
     <ManagedDir>$(LethalFantasyDir)\LethalFantasy_Data\Managed</ManagedDir>

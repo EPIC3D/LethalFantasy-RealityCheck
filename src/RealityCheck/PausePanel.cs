@@ -267,7 +267,7 @@ namespace RealityCheck
         internal static List<(string name, SizeStats s)> Current() =>
             Giantesses()
                 .Select(g => (body: Plugin.BodyOf(Plugin.CharacterOf(g)), g))
-                .Select(x => (x.body.name, s: SizeStats.Compute(x.body.height, x.body.mass, Plugin.HeightOf(x.g))))
+                .Select(x => (x.body.name, s: Footwear.Apply(SizeStats.Compute(x.body.height, x.body.mass, Plugin.HeightOf(x.g)), x.g)))
                 .OrderByDescending(x => x.s.Height).ToList();
 
         private static string BuildText()
@@ -1109,6 +1109,7 @@ namespace RealityCheck
                 : depth < s.KneeHeight ? "up to her shins"
                 : "above her knees";
             string where = depth >= SizeStats.BedrockDepth ? $"stopped by {g.en}" : $"in {g.en}";
+            if (s.ShoeName != "bare feet") where += $", in {s.ShoeName}";
             string color = depth < 0.05 ? Good : depth < s.AnkleHeight ? Warn : Bad;
             return $"<color={color}>{Fmt.Length(depth, u)}</color> <color={Dim}>{body}, {where}</color>";
         }

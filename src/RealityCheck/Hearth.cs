@@ -12,6 +12,12 @@ namespace RealityCheck
         private static float nextScan;
         private static int scene = -1;
 
+        /// <summary>For the public API: each warm place and its felt heat at 1 m (W/m²).</summary>
+        internal static IEnumerable<(Vector3, float)> Spots()
+        {
+            foreach (var (t, wm2) in spots) if (t != null) yield return (t.position, (float)wm2);
+        }
+
         public static double Radiant(Vector3 you)
         {
             int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;

@@ -31,7 +31,13 @@ the game's settings for every installed BepInEx plugin.
 - **Warm and cold places:** the anvil forge and the cauldron warm you; indoors
   there is no wind and you slowly warm up; a healing potion cures heatstroke
   and hypothermia; when you are chilled the view shivers.
-- **Staring meter:** right click toggles a small zoom while you look at a
+- **Steam and glowing prints:** in cold air her body, her fresh footprints and
+  every breath steam; very hot footprints glow through a cracked crust.
+- **Cold survival:** the cold slows you a little, refills stamina more slowly,
+  frosts the screen edges and darkens the view; frostbite below -25 °C felt
+  can kill you (the game's own death, so revive charms work). Pairs with the
+  separate **LetItSnow** mod for a full winter.
+- **Staring meter:** Q or the mouse wheel button toggles a small zoom while you look at a
   giantess. One unbroken stare long enough earns your next rank with her
   (Curious glancer … The Adoring Fan, one rank per stare). Each rank unlocks a
   stronger zoom (the mouse wheel moves within it), she answers with one of her

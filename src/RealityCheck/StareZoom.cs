@@ -6,7 +6,7 @@ namespace RealityCheck
     [DefaultExecutionOrder(10001)]
     internal class StareZoom : MonoBehaviour
     {
-        /// <summary>The right mouse button is held to stare (and staring is on).</summary>
+        /// <summary>Q or the mouse wheel button toggles it to stare (and staring is on).</summary>
         internal static bool Held;
         private static bool on;
         private static bool wasHeld;
@@ -20,9 +20,9 @@ namespace RealityCheck
             try
             {
                 bool calm = !PauseMenu.IsPaused && PlayerDriver.LocalPlayer != null && !Ui.CraftingOpen();
-                // A toggle: one right click starts staring (zoom in), the next one stops it.
+                // A toggle: one press of Q or the wheel button starts staring (zoom in), the next one stops it.
                 if (!Plugin.StareOn.Value || PlayerDriver.LocalPlayer == null) on = false;
-                else if (calm && Input.GetMouseButtonDown(1)) on = !on;
+                else if (calm && (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(2))) on = !on;
                 Held = on && calm;
                 var c = Camera.main;
                 if (c != cam)

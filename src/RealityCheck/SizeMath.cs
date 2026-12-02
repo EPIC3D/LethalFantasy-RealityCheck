@@ -50,6 +50,8 @@ namespace RealityCheck
         public double K, Mass, Volume, SurfaceArea;
         public double FootLength, FootWidth, SoleArea, FingerWidth, StepLength, EyeHeight;
         public double GroundPressurePa;
+        public double ShoeInsulation, ShoeSweat = 1;   // set by Footwear.Apply
+        public string ShoeName = "bare feet";
         public double LiftRealKg, LiftFantasyKg;
         public double WalkSpeedReal, WalkSpeedFantasy, SlowMotion;
         public double BloodPressureMmHg, HeatFluxWm2, HeatFluxKleiberWm2, BoneStressMPa;

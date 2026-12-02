@@ -18,12 +18,15 @@ namespace RealityCheck
         private static TextMeshProUGUI text;
         private static float nextUpdate, lastUpdate;
         private static double core = 37.0;
+        private static bool wasDead;
+        private static float graceUntil;
+        private static int graceScene = -1;
         private static Giantess windG;
-        private static double windMpu, windHeight;
+        private static double windMpu, windHeight, windSlow = 1;
         private static double sweatLevel, activity = 1;
 
         /// <summary>A potion: your body temperature back to normal.</summary>
-        internal static void Cure() { core = 37; sweatLevel = 0; feltSmooth = double.NaN; fatalTime = 0; }              // 0 … 1 of what your skin can sweat right now
+        internal static void Cure() { core = 37; sweatLevel = 0; feltSmooth = double.NaN; fatalTime = 0; frost = 0; Shiver.Amount = 0; }              // 0 … 1 of what your skin can sweat right now
         private static double feltSmooth = double.NaN, windSmooth;
         private const double SweatOnsetSeconds = 120, SweatFadeSeconds = 300, FeelSeconds = 30;   // FeelSeconds is real time (display smoothing)
 
@@ -34,7 +37,7 @@ namespace RealityCheck
         private const double SweatMaxW = 400;          // evaporative cooling in open air
         private const double SweatEnclosedW = 50;      // in her hand / hug: humid, little airflow
         private const double PlayerMassKg = 75, HeatCapacity = 3500;
-        private const double RecoverSeconds = 300;     // core drifts back to 37 °C when you can cool
+        private const double RecoverSeconds = 200;     // core drifts back to 37 °C when you can cool
         private const double ExhaleShare = 0.4;        // part of each breathing cycle spent exhaling
         private const double ClothingFactor = 0.3;     // clothes cut the extra cold loss to ~30%
         private const double ChillLossW = 100;         // net loss above this (cold and/or wind) chills you
@@ -92,7 +95,14 @@ namespace RealityCheck
             feelGroup.blocksRaycasts = false;
             // Body-part speeds are sampled every frame (a swinging foot must not cancel out); the panel reads the peak.
             if (windG != null && Time.deltaTime > 0)
-                Wind.SampleFrame(windG, Ui.Eye() ?? PlayerDriver.LocalPlayer.transform.position, windMpu, windHeight, Time.deltaTime);
+                Wind.SampleFrame(windG, Ui.Eye() ?? PlayerDriver.LocalPlayer.transform.position, windMpu, windHeight, Time.deltaTime, 1 / windSlow);
+            // Coming back to life (any death: stepped on, frozen …): a normal, warm body, like after a potion.
+            var lp = PlayerDriver.LocalPlayer;
+            bool dead = lp != null && lp.killed;
+            if (wasDead && !dead) { Cure(); graceUntil = Time.unscaledTime + 15f; }
+            int scn = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (scn != graceScene) { graceScene = scn; Cure(); graceUntil = Time.unscaledTime + 15f; }
+            wasDead = dead;
             if (Time.time < nextUpdate) return;
 
             float now = Time.time;               // game time: frozen while paused
@@ -111,6 +121,8 @@ namespace RealityCheck
         private static TextMeshProUGUI blackText;
         private static float blackStart = -1;
         private static double fatalTime;
+        private const double FrostLimit = 180;   // frostbite dose that kills (~10 min body time at -40 °C felt)
+        private static double frost;
 
         private static void Blackout(GameUI ui, bool visible, TMP_Text font)
         {
@@ -264,6 +276,8 @@ namespace RealityCheck
         private static bool loggedMpu;
         private static double printAirSmooth;
         internal static double lastMpu = 1;
+        /// <summary>For the public API: each giantess's warmed air (centre, radius in units, warming °C).</summary>
+        internal static readonly List<(Vector3, float, float)> WarmSpots = new List<(Vector3, float, float)>();
         private static string Her => PausePanel.Giantesses().Count() > 1 ? "THEIR" : "HER";
         private static double buildupAtYou, drawAtYou, printAtYou, mmAtYou;
         private static Vector3 drawWind;
@@ -271,30 +285,115 @@ namespace RealityCheck
 
         // --- Fresh footprints: crushing the ground turns her step's work into heat, ΔT ≈ p / (ρ·c) ---------
         // (rock/soil ρ·c ≈ 2.2 MJ/m³K). A print cools in minutes when small, in up to half an hour when huge.
-        private struct Print { public Vector3 pos; public double radius, heatC, born, tau; }
+        /// <summary>A fresh footprint. water: the film on it in mm (her sweat, wet ground), used up by steam.</summary>
+        internal class Print { public Vector3 pos; public double radius, heatC, born, tau, water; }
+
+        /// <summary>Fresh footprints still warmer than the ground: position, radius (m) and excess heat (°C).</summary>
+        internal static IEnumerable<(Print print, double heatC, float age)> HotPrints()
+        {
+            foreach (var p in prints)
+            {
+                double left = p.heatC * Math.Exp(-(Time.time - p.born) / p.tau);
+                if (left > 1) yield return (p, left, (float)(Time.time - p.born));
+            }
+        }
+
+        /// <summary>Open-air temperature (°C) and humidity (%) where you are, for effects (steam).</summary>
+        internal static double AirC = 15, HumidityPct = 50;
         private static readonly List<Print> prints = new List<Print>();
         private static readonly Dictionary<GiantessFootIK, bool> wasGrounded = new Dictionary<GiantessFootIK, bool>();
+        private static readonly Dictionary<GiantessFootIK, float> lastLanding = new Dictionary<GiantessFootIK, float>();
 
-        private static void Steps(Giantess g, SizeStats s, string name)
+        /// <summary>
+        /// One of her steps landed (the game's own footstep event: its sound, dust and ground paint): a warm print.
+        /// Called by StepHook for every step of every giantess.
+        /// </summary>
+        /// <summary>
+        /// Water left on a fresh print (mm): a little soil moisture, the sweat film off her sole (more as she
+        /// sweats), and wet ground when it rains or snows on you.
+        /// </summary>
+        private static double PrintWater(string name, SizeStats s = null)
         {
-            var ik = g.giantessIK;
-            if (ik == null) return;
-            // The ground only takes the work of being squeezed (~20% compaction), not the full pressure.
-            double heat = 0.2 * s.GroundPressurePa / 2.2e6;
-            foreach (var foot in new[] { ik.leftFootIK, ik.rightFootIK })
+            double w = 0.02 + (s != null ? SqueezedWater(s) : 0);
+            if (name != null && HerState.TryGetValue(name, out var st)) w += 0.3 * Math.Max(0, Math.Min(1, st.sweat)) * (s?.ShoeSweat ?? 1);   // shoes keep her sweat
+            if (Precip.MmPerHour > 0.1 || Precip.Snow) w += 0.3;
+            return w;
+        }
+
+        // Water held by each ground layer (share of its volume), in the order of SizeStats.Ground.
+        private static readonly double[] LayerMoisture = { 0.25, 0.35, 0.10, 0.05, 0.01 };
+
+        /// <summary>
+        /// Pore water squeezed up when her foot sinks in (mm over the print): the depth she sinks (as on the
+        /// LIMITS page) through each layer × its moisture × ~30% pressed out. Only a surface film can steam
+        /// off; the rest soaks back in, so it is capped at 5 mm.
+        /// </summary>
+        private static double SqueezedWater(SizeStats s)
+        {
+            var (depth, layer) = s.SinkDepth();
+            if (layer < 0) depth = SizeStats.Ground[SizeStats.Ground.Length - 2].depth;   // through bedrock: all soil layers
+            if (depth <= 0) return 0;
+            double mm = 0, top = 0;
+            for (int i = 0; i < SizeStats.Ground.Length && top < depth; i++)
             {
-                if (foot == null) continue;
-                wasGrounded.TryGetValue(foot, out bool before);
-                wasGrounded[foot] = foot.grounded;
-                if (!foot.grounded || before || heat < 0.5) continue;   // only the moment the foot lands
-                prints.Add(new Print
-                {
-                    pos = foot.nextGroundedPosition, radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
-                    tau = Math.Min(1800, Math.Max(60, 30 * Math.Sqrt(s.K))),
-                });
-                if (prints.Count > 40) prints.RemoveAt(0);
-                ShakeOff(s, name, foot.nextGroundedPosition);
+                double bottom = Math.Min(depth, SizeStats.Ground[i].depth);
+                mm += (bottom - top) * 1000 * LayerMoisture[Math.Min(i, LayerMoisture.Length - 1)] * 0.3;
+                top = bottom;
             }
+            return Math.Min(5, mm);
+        }
+
+        /// <summary>
+        /// A jump stomp lands: her fall (a fantasy jump, 0.35 m × k – twice that for a big jump) on both soles;
+        /// half the energy heats the crushed layer under each foot.
+        /// </summary>
+        private static void AddPrint(Giantess g, SizeStats s, string name, Vector3 foot, double heat)
+        {
+            if (heat < 0.5) return;
+            // The foot bone sits at the ankle: the print is on the ground right below it (not her own body).
+            Vector3 pos = foot;
+            float reach = (float)(0.2 * s.Height / Math.Max(1e-6, lastMpu));
+            float best = float.MaxValue;
+            foreach (var hit in Physics.RaycastAll(foot + Vector3.up * 0.05f * reach, Vector3.down, reach, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.distance < best && !hit.transform.IsChildOf(g.transform)) { best = hit.distance; pos = hit.point; }
+            prints.Add(new Print
+            {
+                pos = pos, radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
+                tau = Math.Min(1800, Math.Max(60, 30 * Math.Sqrt(s.K))),
+                water = PrintWater(name, s),
+            });
+            if (prints.Count > 40) prints.RemoveAt(0);
+            ShakeOff(s, name, pos);
+        }
+
+        /// <summary>A jump lands: her real fall (drop in game units) on both soles; half the energy heats the crushed layer.</summary>
+        internal static void AddJumpLanding(Giantess g, Vector3 foot, float dropUnits)
+        {
+            if (g == null || !Plugin.HeatGameplay.Value || LootZoneManager.Instance == null) return;
+            var body = Plugin.BodyOf(Plugin.CharacterOf(g));
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
+            double depth = Math.Max(0.05, 0.02 * s.FootLength);
+            double drop = dropUnits * lastMpu;
+            double heat = 0.5 * s.JumpStompEnergy(drop) / (2.2e6 * 2 * s.SoleArea * depth);
+            AddPrint(g, s, body.name, foot, heat);
+            Plugin.Log.LogInfo($"[Jump] {body.name} lands after {drop:0} m: +{heat:0} °C per print");
+        }
+
+        internal static void AddStep(Giantess g, Vector3 foot, bool stomp = false)
+        {
+            if (g == null || !Plugin.HeatGameplay.Value || LootZoneManager.Instance == null)
+                return;
+            var body = Plugin.BodyOf(Plugin.CharacterOf(g));
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
+            // The ground only takes the work of being squeezed (~20% compaction), not the full pressure.
+            double crush = 0.2 * s.GroundPressurePa / 2.2e6;
+            // Her warm sole (34 °C) rests on the ground for seconds: the surface takes on about half the
+            // difference (skin and soil conduct heat about alike) – in the cold this is the bigger part.
+            double contact = Math.Max(0, 0.5 * (SizeStats.SkinK - 273.15 - AirC)) * (1 - s.ShoeInsulation);   // a shoe sole holds her warmth back
+            double heat = crush + contact;
+            if (stomp) heat = Math.Max(heat, StompPrintHeat(s));   // an angry stomp: the blow's energy heats the crushed layer
+            if (heat < 0.5) return;
+            AddPrint(g, s, body.name, foot, heat);
         }
 
         // --- Sweat shaken off by her step ---------------------------------------------------------------
@@ -318,6 +417,13 @@ namespace RealityCheck
         /// She stomped on you: half of the stomp's kinetic energy turns into heat in the crushed layer under
         /// her sole (~2% of her foot length deep); the rest goes into the quake and flying debris.
         /// </summary>
+        /// <summary>Half of a stomp's kinetic energy heats the crushed layer (~2% of her foot deep) under her sole, °C.</summary>
+        internal static double StompPrintHeat(SizeStats s)
+        {
+            double depth = Math.Max(0.05, 0.02 * s.FootLength);
+            return 0.5 * s.StompEnergy(s.StompSpeedReal) / (2.2e6 * s.SoleArea * depth);
+        }
+
         internal static void StompHeat()
         {
             if (!Plugin.HeatGameplay.Value) return;
@@ -332,15 +438,15 @@ namespace RealityCheck
             }
             if (best == null) return;
             var body = Plugin.BodyOf(Plugin.CharacterOf(best));
-            var s = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(best));
-            double depth = Math.Max(0.05, 0.02 * s.FootLength);
-            double heat = 0.5 * s.StompEnergy(s.StompSpeedReal) / (2.2e6 * s.SoleArea * depth);
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(best)), best);
+            double heat = StompPrintHeat(s);
             heat = Math.Max(heat, 0.2 * s.GroundPressurePa / 2.2e6);   // at least a normal step's warmth
             if (heat < 0.5) return;
             prints.Add(new Print
             {
                 pos = me.transform.position, radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
                 tau = Math.Min(1800, Math.Max(60, 30 * Math.Sqrt(s.K))),
+                water = PrintWater(null),
             });
             if (prints.Count > 40) prints.RemoveAt(0);
         }
@@ -354,7 +460,7 @@ namespace RealityCheck
             {
                 double left = p.heatC * Math.Exp(-(Time.time - p.born) / p.tau);
                 double d = Vector3.Distance(you, p.pos) * mpu;
-                double off = Math.Max(0, d - p.radius) / Math.Max(0.5, 0.5 * p.radius);
+                double off = Math.Max(0, d - p.radius) / 2.0;   // felt only on and right at the print (a couple of metres)
                 best = Math.Max(best, left / (1 + off * off));
             }
             return best;
@@ -402,7 +508,7 @@ namespace RealityCheck
         private static void Buildup(double dt, double mpu)
         {
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene != buildupScene) { buildupScene = scene; loggedMpu = false; buildup.Clear(); AtHer.Clear(); prints.Clear(); wasGrounded.Clear(); herCore.Clear(); HerState.Clear(); }
+            if (scene != buildupScene) { buildupScene = scene; loggedMpu = false; buildup.Clear(); AtHer.Clear(); prints.Clear(); wasGrounded.Clear(); lastLanding.Clear(); herCore.Clear(); HerState.Clear(); }
             buildupAtYou = 0;
             drawAtYou = 0;
             printAtYou = 0;
@@ -420,7 +526,7 @@ namespace RealityCheck
             foreach (var g in PausePanel.Giantesses())
             {
                 var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-                var s = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g));
+                var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
                 double r = Math.Max(50, s.Height), mix = Math.Max(1000, s.Height);
                 buildup.TryGetValue(g, out double t);
                 double dryW = HerBody(g, body.name, s, t, dt);   // only her dry heat loss warms the air
@@ -430,15 +536,19 @@ namespace RealityCheck
                 t += (dryW / c - t / tau) * Math.Min(dt, tau);
                 buildup[g] = t;
                 spots.Add((body.name, g.transform.position, r, t));
-                Steps(g, s, body.name);
                 double d = Vector3.Distance(me.transform.position, g.transform.position) * mpu;
                 buildupAtYou += t / (1 + (d / r) * (d / r));
                 // Her sweat rises as vapour in her plume, condenses at the cloud base and rains back down
                 // over ~her height around her (at least 1 km): mm/h = kg/s · 3600 / area.
-                if (s.Height >= s.CloudHeight && HerState.TryGetValue(body.name, out var hst))
+                // Besides sweat she always gives off water: her breath (~70% of the breathing loss is vapour) and
+                // the skin's insensible loss (~7% of her heat). In freezing air all of it freezes out of her plume
+                // right away (like visible breath) and falls as snow around her, no cloud needed.
+                bool freezing = Climate.TempAt(s.Height / 2) + t < 0;
+                if ((s.Height >= s.CloudHeight || freezing) && HerState.TryGetValue(body.name, out var hst))
                 {
-                    double rainR = Math.Max(1000, s.Height);
-                    if (d < rainR && Plugin.HerSweat.Value) mmAtYou += hst.sweat * s.MaxEvapW / SizeStats.LatentHeat * 3600 / (Math.PI * rainR * rainR);
+                    double rainR = Math.Max(1000, s.Height), heat = HerHeatW(s);
+                    double vapourW = hst.sweat * s.MaxEvapW + 0.7 * s.RespiratoryW(heat) + 0.07 * heat;
+                    if (d < rainR && Plugin.HerSweat.Value) mmAtYou += vapourW / SizeStats.LatentHeat * 3600 / (Math.PI * rainR * rainR);
                 }
                 // Her rising heat is a plume: air streams in towards her from all sides, like around a big fire.
                 // Buoyancy flux B = g·P/(ρ·cp·T); inflow ≈ 0.15·(B/r)^(1/3), weaker far beyond her height.
@@ -453,6 +563,8 @@ namespace RealityCheck
             drawWind = drawVec;
             printAtYou = PrintHeat(me.transform.position, mpu);
             lastMpu = mpu;
+            WarmSpots.Clear();
+            foreach (var a in spots) WarmSpots.Add((a.pos, (float)(a.r / System.Math.Max(1e-6, mpu)), (float)a.t));
             // The warmed air at each giantess herself (her own heat plus her neighbours').
             AtHer.Clear();
             foreach (var a in spots)
@@ -470,6 +582,7 @@ namespace RealityCheck
 
         private static string Update(double dt)
         {
+            double core0 = core, frost0 = frost;
             var u = Plugin.Units.Value;
             var (d, s, alt, mouthDist, nearG, mpu, facing) = Nearest();
             // Air around you: map + time of day + environment, cooled by the atmosphere's layers at your height
@@ -478,6 +591,7 @@ namespace RealityCheck
             bool inside = climate.where.StartsWith("inside");
             bool roof = !inside && PlayerDriver.LocalPlayer != null && PlayerDriver.LocalPlayer.underRoof;   // in a house
             double air = inside ? climate.tempC : climate.tempC + (SizeStats.AirTemperatureC(alt) - SizeStats.AirTemperatureC(0));
+            AirC = air;
             double ambientHumidity = climate.humidity;
             // The warm ground heats the air you breathe only partly (it radiates and warms a thin layer).
             if (!inside) { Buildup(dt, mpu); double printAir = 0.15 * printAtYou * Math.Exp(-Math.Max(0, alt) / 20);
@@ -539,6 +653,7 @@ namespace RealityCheck
             // Her breath: a warm (34 °C), fully humid jet. It mixes with the air like a round jet:
             // the share of her breath left at your distance ≈ 6 × mouth opening / distance.
             double mix = 0, gustC = 0, every = 0, humidity = ambientHumidity;
+            HumidityPct = ambientHumidity;
             if (s != null && !double.IsInfinity(mouthDist))
             {
                 double opening = 0.012 * s.Height;
@@ -562,6 +677,9 @@ namespace RealityCheck
             if (nearG != null)
             {
                 windG = nearG; windMpu = mpu; windHeight = s.Height;
+                // The game plays her animations at human speed; a real body her size moves √k slower (like a
+                // longer pendulum), so the air it stirs is that much gentler.
+                windSlow = Math.Max(1, s.SlowMotion);
                 var (mw, part) = Wind.Peak;
                 // Held, hugged or in her lap you move with her: her body's motion is no wind to you.
                 motionWind = act.name != null ? 0 : mw;
@@ -606,16 +724,17 @@ namespace RealityCheck
             double tau = demand > sweatLevel ? SweatOnsetSeconds : SweatFadeSeconds;
             sweatLevel += (demand - sweatLevel) * Math.Min(1, dt / tau);
             double net = bodyHeat - dry - sweatLevel * sweatCap;     // > 0: you heat up
+            double recover = RecoverSeconds / (1 + Math.Max(0, feel - 18) / 4);   // by a fire (warm felt air) you warm up faster: 30 °C felt ~4x
             double change = net * dt / (PlayerMassKg * sc2 * sc * HeatCapacity);
             if (net > 0)
             {
                 // Gaining heat: back up to 37 °C quickly when chilled, then heat up from there.
-                core = core < 37 ? Math.Min(37, core + Math.Max(change, (37 - core) * Math.Min(1, dt / RecoverSeconds))) : Math.Min(44, core + change);
+                core = core < 37 ? Math.Min(37, core + Math.Max(change, (37 - core) * Math.Min(1, dt / recover))) : Math.Min(44, core + change);
             }
             else if (core > 37)
             {
                 core += Math.Max(37.0 - core, change);
-                core += (37.0 - core) * Math.Min(1, dt / RecoverSeconds);
+                core += (37.0 - core) * Math.Min(1, dt / recover);
             }
             else if (net < -ChillLossW * sc2)
             {
@@ -623,13 +742,25 @@ namespace RealityCheck
             }
             else if (core < 37)
             {
-                core += (37.0 - core) * Math.Min(1, dt / RecoverSeconds); // mild air: you warm back up
+                core += (37.0 - core) * Math.Min(1, dt / recover); // mild air: you warm back up
             }
 
             // A few seconds at a fatal core temperature and you pass out.
             fatalTime = core >= 43.5 ? fatalTime + dt : 0;
             Shiver.Amount = core >= 36 ? 0 : Math.Min(1, (36 - core) / 4);   // shivering from 36 °C, strongest at 32 °C
             if (fatalTime >= 5 && blackStart < 0 && Plugin.HeatGameplay.Value) { blackStart = Time.time; fatalTime = 0; }
+
+            // Frostbite builds up while it feels below -25 °C (faster the colder) and heals once you are out of it.
+            // ~10 min (body time) at -40 °C felt, ~6 min at -50 °C
+            frost = feel < -25 ? frost + (-25 - feel) / 50 * dt : Math.Max(0, frost - (feel > -10 ? 2.0 : 0.5) * dt);
+            // a short grace after the level starts and after coming back to life: you arrive warm
+            if (Time.unscaledTime < graceUntil) { frost = Math.Min(frost, frost0); core = Math.Max(core, core0); Shiver.Amount = core >= 36 ? 0 : Shiver.Amount; }
+            ColdEffects.Apply(Math.Max(Shiver.Amount, frost / FrostLimit), feel, frost / FrostLimit);
+            if (Plugin.ColdGameplay.Value && (frost >= FrostLimit || core <= 28))
+            {
+                ColdEffects.Kill();
+                Cure();   // you come back warm
+            }
 
             string feelColor = feel < 10 ? PausePanel.Dim : feel < 26 ? PausePanel.Good : feel < 32 ? PausePanel.Warn : PausePanel.Bad;
             string coreColor = core < 33 ? PausePanel.Bad : core < 35.5 ? PausePanel.Warn : core < 37.6 ? PausePanel.Good : core < 39 ? PausePanel.Warn : PausePanel.Bad;
@@ -646,7 +777,7 @@ namespace RealityCheck
                 sweatLevel > 0.25 && demand >= sweatLevel - 0.05 ? $"<color={PausePanel.Warn}>You are sweating</color>" :
                 demand > 0.1 && demand > sweatLevel ? $"<color={PausePanel.Warn}>You are getting warm</color>" :
                 sweatLevel > 0.1 && feel >= 14 ? $"<color={PausePanel.Good}>You are cooling down – still damp</color>" :
-                feel < -25 ? $"<color={PausePanel.Bad}>Deadly cold – frostbite</color>" :
+                feel < -25 ? $"<color={PausePanel.Bad}>Deadly cold – frostbite {Math.Min(99, frost / FrostLimit * 100):F0}%</color>" :
                 feel < -10 ? $"<color={PausePanel.Warn}>Bitter cold</color>" :
                 feel < 0 ? $"<color={PausePanel.Dim}>Freezing</color>" :
                 feel < 5 ? $"<color={PausePanel.Dim}>You are shivering</color>" :

@@ -6,7 +6,7 @@ namespace RealityCheck
     /// <summary>
     /// The staring meter: how much of your mission time you spend staring at each giantess (kept between
     /// sessions) and your longest single stare, with a playful rank. A stare counts only while you hold the
-    /// right mouse button (a small zoom, see StareZoom) on her. Missions only (the lobby has no LootZoneManager).
+    /// Q or the mouse wheel button (a small zoom, see StareZoom) on her. Missions only (the lobby has no LootZoneManager).
     /// </summary>
     internal static class Stare
     {
@@ -79,7 +79,7 @@ namespace RealityCheck
             {
                 if (staring == null) return;
                 awayTime += dt;
-                if (!StareZoom.Held) awayTime = LookAwayGrace + 1;   // staring switched off (right click): the stare ends now
+                if (!StareZoom.Held) awayTime = LookAwayGrace + 1;   // staring switched off (Q or wheel button): the stare ends now
                 if (awayTime > LookAwayGrace) { Done(); staring = null; stareTime = 0; neckTime = feetTime = 0; rankedThisStare = false; spokeThisStare = false; blessedMinutes = 0; }
                 return;
             }
@@ -327,7 +327,7 @@ namespace RealityCheck
             catch (System.Exception e) { Plugin.Log.LogWarning("[Stare] devoted line: " + e.Message); }
         }
 
-        private static readonly string[] AchIds = { "Neck", "Feet", "Everything", "Stepped", "Fainted", "Devoted.Akipo", "Devoted.Solana", "Devoted.Selena" };
+        private static readonly string[] AchIds = { "Neck", "Feet", "Everything", "Stepped", "Fainted", "Frozen", "Devoted.Akipo", "Devoted.Solana", "Devoted.Selena" };
 
         internal static void ResetAchievements()
         {
