@@ -52,7 +52,7 @@ namespace RealityCheck
             if (env.Contains("Sock")) return (32, 85, "inside a sock");
 
             string scene = SceneManager.GetActiveScene().name;
-            double t = MapBaseC(scene) + Plugin.AmbientOffsetC.Value;
+            double t = MapBaseC(scene) + Plugin.AmbientOffsetC.Value + Api.ExternalOffsetC;   // external: e.g. LetItSnow's winter
             double hour = Hour();
             if (hour >= 0) t += 6 * Math.Cos(2 * Math.PI * (hour - 15) / 24); // warmest at 15:00, coldest at 03:00
             double humidity = DefaultHumidity;

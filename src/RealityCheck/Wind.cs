@@ -29,7 +29,7 @@ namespace RealityCheck
         /// Strongest air movement at the player from her moving body (m/s) and which part caused it.
         /// Air around a moving body moves almost as fast close by and falls off like (r / (r + d))².
         /// </summary>
-        public static (double speed, string part) FromMotion(Giantess g, Vector3 player, double metresPerUnit, double height, double dt)
+        public static (double speed, string part) FromMotion(Giantess g, Vector3 player, double metresPerUnit, double height, double dt, double speedScale = 1)
         {
             double best = 0;
             string bestPart = null;
@@ -46,7 +46,7 @@ namespace RealityCheck
                 // a scene change, a teleport) would read as a huge speed.
                 if (last.TryGetValue(t, out var before) && time - before.time < 0.25f)
                 {
-                    double v = Vector3.Distance(now, before.pos) * metresPerUnit / dt;
+                    double v = Vector3.Distance(now, before.pos) * metresPerUnit / dt * speedScale;
                     double r = radius * height;
                     double d = Math.Max(0, (now - player).magnitude * metresPerUnit - r);
                     double f = r / (r + d);
@@ -67,7 +67,7 @@ namespace RealityCheck
         /// <summary>Called every frame: instantaneous body-part speeds, kept as a decaying peak.</summary>
         private static double lastHeight;
 
-        public static void SampleFrame(Giantess g, Vector3 player, double metresPerUnit, double height, double dt)
+        public static void SampleFrame(Giantess g, Vector3 player, double metresPerUnit, double height, double dt, double speedScale = 1)
         {
             // While she grows every bone moves outward – that is not wind. Skip and restart the samples.
             if (Math.Abs(height - lastHeight) > 0.001 * height)
@@ -76,7 +76,7 @@ namespace RealityCheck
                 last.Clear();
                 return;
             }
-            var (now, part) = FromMotion(g, player, metresPerUnit, height, dt);
+            var (now, part) = FromMotion(g, player, metresPerUnit, height, dt, speedScale);
             peak *= Math.Exp(-dt / 1.0);
             if (now > peak) { peak = now; peakPart = part; }
         }

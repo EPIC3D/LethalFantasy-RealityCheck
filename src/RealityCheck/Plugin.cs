@@ -16,7 +16,7 @@ namespace RealityCheck
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.3.1";
+        public const string Version = "0.4.0";
 
         internal static ManualLogSource Log;
 
@@ -26,9 +26,9 @@ namespace RealityCheck
         internal static ConfigEntry<float> TickerInterval;
         internal static ConfigEntry<TipPosition> TipPosition;
         internal static ConfigEntry<HeatModel> HeatModelSetting;
-        internal static ConfigEntry<bool> FeelEnabled, FeelOnChange, HeatGameplay;
+        internal static ConfigEntry<bool> FeelEnabled, FeelOnChange, ColdGameplay, FrostScreen, HeatGameplay;
         internal static ConfigEntry<float> AmbientOffsetC, BodyTimeScale, BaseWind;
-        internal static ConfigEntry<bool> ColdShiver, SweatDropsOn, HerSweat, StareOn, StareDialogue, StareGrowth;
+        internal static ConfigEntry<bool> ColdShiver, SteamOn, PlayerBreath, PrintGlow, SweatDropsOn, HerSweat, StareOn, StareDialogue, StareGrowth;
         internal static ConfigEntry<float> StareZoomStrength;
         internal static ConfigEntry<bool> PanelEnabled;
         internal static ConfigEntry<float> AkipoHeight, AkipoMass, RedHeight, RedMass, BlueHeight, BlueMass;
@@ -51,21 +51,26 @@ namespace RealityCheck
             var resetStare = Config.Bind("HUD", "ResetStaringStats", false, "Switch on to reset the staring meter (time, longest stare, ranks).");
             resetStare.SettingChanged += (_, __) => { if (resetStare.Value) { Stare.ResetStats(); resetStare.Value = false; } };
             if (resetStare.Value) resetStare.Value = false;
-            StareOn = Config.Bind("HUD", "StaringMeter", true, "Right click toggles staring (a small zoom): while on and looking at a giantess, the staring meter counts (shown in the pause menu).");
+            StareOn = Config.Bind("HUD", "StaringMeter", true, "Q or the mouse wheel button toggles staring (a small zoom): while on and looking at a giantess, the staring meter counts (shown in the pause menu).");
             StareGrowth = Config.Bind("HUD", "StareGrowth", true, "While you stare at her, her growth bar fills faster (her passive growth is boosted more and more the longer one stare lasts, scaled by your staring rank: none as a Passer-by, full at the top); a new rank or achievement gives her a blessing-sized burst of growth.");
             StareDialogue = Config.Bind("HUD", "StareDialogue", true, "After a while of staring she notices and says one of her own staring lines.");
             StareZoomStrength = Range("HUD", "StareZoomStrength", 100f, 0f, 100f, "How much of the earned staring zoom to use, in % (the zoom itself grows with your rank: 55° at first, 10° at the top).");
             FeelEnabled = Config.Bind("Feel", "Show", true, "Bottom-left: how warm it feels to you and how your body copes.");
             HeatGameplay = Config.Bind("Feel", "HerHeatEffects", true, "Her body heat builds up on the map, draws wind towards her, and too much of it makes you faint (screen effect only, no damage).");
+            FrostScreen = Config.Bind("Feel", "FrostScreen", true, "Frost creeps in from the screen edges as you get cold.");
+            ColdGameplay = Config.Bind("Feel", "ColdEffects", true, "Survival: the cold slows you a little and your stamina refills slower; lasting frostbite or a deeply chilled body kills you (you come back as after being stepped on).");
             HeatModelSetting = Config.Bind("Feel", "HerHeatModel", HeatModel.Real, "Her body heat on the map: Real = whale-like slow metabolism (hardly felt), Fantasy = every cell works like ours (her heat builds up, she can overheat).");
             FeelOnChange = Config.Bind("Feel", "OnlyOnChange", true, "Show the bottom-left panel only when your state changes, while a giantess warms or blows on you, or when it is dangerous.");
             BodyTimeScale = Range("Feel", "BodyTimeScale", 5f, 1f, 100f,
                 "How fast your body heats up and chills compared to real time (the game day is ~80× faster).");
             HerSweat = Config.Bind("Feel", "HerSweat", true, "Her sweat reaches you: rain from her sweat plume and showers shaken off her legs when she steps.");
             SweatDropsOn = Config.Bind("Feel", "BigSweatDrops", false, "Big sweat drops fall from her feet, calves and hands while she drips (the giant-feet level's drops, harmless; not realistic – real drops stay ~5 mm).");
+            SteamOn = Config.Bind("Feel", "Steam", false, "Visible steam in cool air: from her sweating body and her hot footprints (uses the game's footstep smoke; off by default for performance).");
+            PlayerBreath = Config.Bind("Feel", "YourBreath", false, "With Steam on: your own breath shows in front of your face in cool air.");
+            PrintGlow = Config.Bind("Feel", "GlowingPrints", true, "Footprints hotter than ~525 °C glow red to orange and fade as they cool (big stomps, or heels).");
             ColdShiver = Config.Bind("Feel", "ColdShiver", true, "The view shivers when your body is chilled (hypothermia).");
             BaseWind = Range("Feel", "BaseBreeze", 0f, 0f, 15f, "Everyday breeze in m/s (stronger higher up and in rain). 0 = still air.");
-            AmbientOffsetC = Range("Feel", "AirTemperatureOffset", 0f, -20f, 20f, "Shift the map's air temperature (°C). The base follows the map and the time of day.");
+            AmbientOffsetC = Range("Feel", "AirTemperatureOffset", 0f, -30f, 30f, "Shift the map's air temperature (°C). The base follows the map and the time of day.");
             TipPosition = Config.Bind("HUD", "PopupPosition", RealityCheck.TipPosition.AboveDialogue, "Where the fun-fact popup appears (default: just above the dialogue box).");
             TickerInterval = Range("HUD", "FunFactEverySeconds", 40f, 5f, 600f, "Seconds between two fun facts.");
 
@@ -91,6 +96,9 @@ namespace RealityCheck
             host.AddComponent<Shiver>();
             host.AddComponent<SweatDrops>();
             host.AddComponent<StareZoom>();
+            host.AddComponent<Steam>();
+            host.AddComponent<Glow>();
+            host.AddComponent<JumpWatch>();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }

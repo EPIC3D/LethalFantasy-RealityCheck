@@ -103,6 +103,7 @@ namespace RealityCheck
             try
             {
                 string key = __instance?.lastExpression.text;
+                if (key != null) try { Steam.Talk(__instance.lastExpression.character, Localization.GetString(key)); } catch { }   // her words steam in the cold
                 if (key == null || !Lines.TryGetValue(key, out var entry)) return;
                 foreach (var (n, s) in PausePanel.Current())
                     if (n == entry.who && s.Height > 0) { HudPanel.Announce(entry.fact(n, s, Plugin.Units.Value)); return; }

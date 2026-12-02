@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0 – Steam, glowing prints, cold survival
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; with
+**LetItSnow** (separate mod) the cold becomes a winter survival mode.
+
+**Her body on the map**
+
+- Steam: her body, her fresh footprints (while they still hold water) and every breath
+  (hers and yours, also while talking) steam in cold air; breath shows only below about
+  7 °C, earlier in humid air.
+- Glowing footprints: very hot prints glow through a cracked crust and light up the ground.
+- Footwear: the contact area of her shoes or bare soles sets the print size and pressure.
+- Steps follow the game's own footstep event; jump landings count too.
+- Wind from her moves slower at small sizes (scaled by the square root of her size).
+
+**Cold**
+
+- Getting cold slows you a little (at most 15 %) and refills stamina more slowly (at most half).
+- Frost creeps in from the screen edges and the view darkens as you freeze; it fades in
+  and out over about 10 seconds.
+- Frostbite builds up below -25 °C felt (about 2 minutes at -40 °C) and kills you through
+  the game's own death, so shields and revive charms work. New achievement: Frozen Solid.
+- 15 seconds of grace when a level starts and after you come back to life; coming back
+  gives you a normal, warm body, like a potion.
+- You warm up faster in mild air, and much faster by a fire.
+
+**Other**
+
+- The staring zoom moved from right click (used by the game) to **Q** or the **mouse wheel button**.
+- A small public API (`RealityCheck.Api`) for other mods: temperatures, her warmth, her
+  hot prints, sweat, snowfall, and an external temperature offset.
+
 ## 0.3.1 – Hotfix
 
 - Hotfix for 0.3.0: the snow's flake texture and material are made once per session instead of
