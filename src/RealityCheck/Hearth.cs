@@ -18,14 +18,51 @@ namespace RealityCheck
             foreach (var (t, wm2) in spots) if (t != null) yield return (t.position, (float)wm2);
         }
 
+        private static readonly List<Transform> forges = new List<Transform>();
+        private static int lastForgeScene = -1, forgeCrafters = -1;
+        private static readonly string[] ForgeNames = { "blacksmith_02", "blacksmith_03", "blacksmith_04", "forge", "furnace", "oven", "kiln", "fireplace", "hearth", "fire", "coal", "ember" };
+
+        private static void FindForges(ArtifactCrafter[] crafters)
+        {
+            forges.Clear();
+            if (crafters.Length == 0) return;
+            void Consider(Transform t, string name)
+            {
+                foreach (var a in crafters)
+                {
+                    if (a == null || Vector3.Distance(t.position, a.transform.position) > 12f) continue;
+                    if (forges.Exists(f => f != null && Vector3.Distance(f.position, t.position) < 1.5f)) return;   // one spot per fire
+                    forges.Add(t);
+                    Plugin.Log.LogInfo($"[Hearth] forge heat at '{name}'");
+                    return;
+                }
+            }
+            // warm lights (the forge glow) and parts named like a fire place, near an anvil
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+                if (l.type == LightType.Point && l.color.r > l.color.b + 0.2f) Consider(l.transform, "light " + l.name);
+            foreach (var r in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
+            {
+                string n = r.name.ToLowerInvariant();
+                if (!n.EndsWith("lod0")) continue;   // one of each part (the LOD copies sit in the same place)
+                foreach (var k in ForgeNames) if (n.Contains(k)) { Consider(r.transform, r.name); break; }
+            }
+        }
+
         public static double Radiant(Vector3 you)
         {
             int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             if (sc != scene || Time.time > nextScan)
             {
                 scene = sc; nextScan = Time.time + 10;
+                bool newScene = sc != lastForgeScene;
                 spots.Clear();
-                foreach (var a in UnityEngine.Object.FindObjectsOfType<ArtifactCrafter>()) spots.Add((a.transform, 600));
+                var crafters = UnityEngine.Object.FindObjectsOfType<ArtifactCrafter>();
+                // the forge itself (its fire, furnace, oven) next to the anvil: looked for once per level (a whole-scene
+                // search), then kept; the anvil only counts when no forge part was found
+                if (newScene || forgeCrafters != crafters.Length) { lastForgeScene = sc; forgeCrafters = crafters.Length; FindForges(crafters); }
+                forges.RemoveAll(f => f == null);   // parts of an earlier level
+                foreach (var f in forges) spots.Add((f, 500));
+                if (forges.Count == 0) foreach (var a in crafters) spots.Add((a.transform, 600));
                 foreach (var c in UnityEngine.Object.FindObjectsOfType<CauldronCrafter>()) spots.Add((c.transform, 350));
             }
             double sum = 0;

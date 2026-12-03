@@ -9,7 +9,7 @@ namespace RealityCheck
     /// </summary>
     internal class JumpWatch : MonoBehaviour
     {
-        private class State { public float lastY, peakY, groundY; public bool airborne; }
+        private class State { public float lastY, peakY, groundY, upAt; public bool airborne; }
         private readonly Dictionary<Giantess, State> states = new Dictionary<Giantess, State>();
         private int scene = -1;
 
@@ -30,18 +30,18 @@ namespace RealityCheck
                     float h = Mathf.Max(0.01f, head.position.y - Mathf.Min(lf.position.y, rf.position.y));   // her height, units
                     float feet = Mathf.Min(lf.position.y, rf.position.y);
                     if (!states.TryGetValue(g, out var st)) { states[g] = new State { lastY = feet, peakY = feet, groundY = feet }; continue; }
-                    // In the air: both feet well above where she last stood (more than 3% of her height).
-                    bool up = feet > st.groundY + 0.03f * h;
+                    // In the air: both feet well above where she last stood (more than 10% of her height) – a walking stride never lifts both.
+                    bool up = feet > st.groundY + 0.10f * h;
                     if (up)
                     {
-                        if (!st.airborne) { st.airborne = true; st.peakY = feet; }
+                        if (!st.airborne) { st.airborne = true; st.peakY = feet; st.upAt = Time.time; }
                         st.peakY = Mathf.Max(st.peakY, feet);
                     }
                     else if (st.airborne)
                     {
                         st.airborne = false;
                         float drop = st.peakY - feet;
-                        if (drop > 0.05f * h)
+                        if (drop > 0.15f * h && Time.time - st.upAt > 0.4f)
                         {
                             FeelPanel.AddJumpLanding(g, lf.position, drop);
                             FeelPanel.AddJumpLanding(g, rf.position, drop);

@@ -16,7 +16,7 @@ namespace RealityCheck
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.2";
 
         internal static ManualLogSource Log;
 
@@ -26,7 +26,7 @@ namespace RealityCheck
         internal static ConfigEntry<float> TickerInterval;
         internal static ConfigEntry<TipPosition> TipPosition;
         internal static ConfigEntry<HeatModel> HeatModelSetting;
-        internal static ConfigEntry<bool> FeelEnabled, FeelOnChange, ColdGameplay, FrostScreen, HeatGameplay;
+        internal static ConfigEntry<bool> Mushrooms, FeelEnabled, FeelOnChange, ColdGameplay, FrostScreen, HeatGameplay;
         internal static ConfigEntry<float> AmbientOffsetC, BodyTimeScale, BaseWind;
         internal static ConfigEntry<bool> ColdShiver, SteamOn, PlayerBreath, PrintGlow, SweatDropsOn, HerSweat, StareOn, StareDialogue, StareGrowth;
         internal static ConfigEntry<float> StareZoomStrength;
@@ -58,6 +58,7 @@ namespace RealityCheck
             FeelEnabled = Config.Bind("Feel", "Show", true, "Bottom-left: how warm it feels to you and how your body copes.");
             HeatGameplay = Config.Bind("Feel", "HerHeatEffects", true, "Her body heat builds up on the map, draws wind towards her, and too much of it makes you faint (screen effect only, no damage).");
             FrostScreen = Config.Bind("Feel", "FrostScreen", true, "Frost creeps in from the screen edges as you get cold.");
+            Mushrooms = Config.Bind("Feel", "Mushrooms", true, "A few odd mushrooms grow on each map: walk into one to eat it - the world shimmers in rainbow colours for 90 s and the cold cannot touch you meanwhile.");
             ColdGameplay = Config.Bind("Feel", "ColdEffects", true, "Survival: the cold slows you a little and your stamina refills slower; lasting frostbite or a deeply chilled body kills you (you come back as after being stepped on).");
             HeatModelSetting = Config.Bind("Feel", "HerHeatModel", HeatModel.Real, "Her body heat on the map: Real = whale-like slow metabolism (hardly felt), Fantasy = every cell works like ours (her heat builds up, she can overheat).");
             FeelOnChange = Config.Bind("Feel", "OnlyOnChange", true, "Show the bottom-left panel only when your state changes, while a giantess warms or blows on you, or when it is dangerous.");
@@ -99,6 +100,7 @@ namespace RealityCheck
             host.AddComponent<Steam>();
             host.AddComponent<Glow>();
             host.AddComponent<JumpWatch>();
+            host.AddComponent<Mushroom>();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }

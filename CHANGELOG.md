@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.2 – Forge heat, edible mushrooms, calmer steam
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.
+
+- Edible mushrooms: hold one of the game's own (rare) mushrooms and press Use – for 90 s
+  the world shimmers in rainbow colours and the cold does not touch you.
+- The forge, the furnace and the oven are the heat sources of a workshop now (not the anvil).
+- Her leyline stomp heats the ground; the warm crushed ground under you adds to "feels like".
+- The cold drains your shield as documented, without breaking it or its animation.
+- Jumps are no longer counted from her walking stride.
+- Steam is drawn only near you and in front of the camera, with smaller close puffs (better FPS).
+
 ## 0.4.0 – Steam, glowing prints, cold survival
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; with
