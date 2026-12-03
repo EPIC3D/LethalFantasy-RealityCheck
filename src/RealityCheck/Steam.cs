@@ -11,7 +11,7 @@ namespace RealityCheck
     /// </summary>
     internal class Steam : MonoBehaviour
     {
-        private const int MaxParticles = 400;
+        private const int MaxParticles = 200;
         private const float MaxPerSecond = 25f;   // the whole budget, all sources together
         // A +20 °C print boils off 0.3 mm of sweat film in ~15 s; 40 puffs/s at that pace.
         private const double EvapMmPerS = 0.02;
@@ -260,6 +260,15 @@ namespace RealityCheck
         /// <summary>One rising, growing, fading puff (size and rise speed in game units).</summary>
         private void Puff(Vector3 pos, float size, float rise, float strength, Vector3 push = default, float life = 0)
         {
+            // Only what you can see near you is drawn (the heat and drying go on everywhere): within ~60 units
+            // of the camera (plus the puff's own size) and not behind it.
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                Vector3 d = pos - cam.transform.position;
+                float reach = 60f + size;
+                if (d.sqrMagnitude > reach * reach || Vector3.Dot(d, cam.transform.forward) < -size) return;
+            }
             budget -= 1;
             var ep = new ParticleSystem.EmitParams
             {
@@ -345,7 +354,7 @@ namespace RealityCheck
                     Plugin.Log.LogInfo($"[Steam] material '{whiteFrom.name}' shader '{whiteFrom.shader?.name}': {tint}");
                 }
                 rend.sharedMaterial = white;
-                rend.maxParticleSize = 1000f;   // no shrinking when a puff is close to the camera
+                rend.maxParticleSize = 0.35f;   // at most about a third of the screen: huge close puffs layered over each other cost the GPU dearly
             }
             steam.Play();
             Plugin.Log.LogInfo("[Steam] ready");

@@ -19,6 +19,8 @@ namespace RealityCheck
         private static float nextUpdate, lastUpdate;
         private static double core = 37.0;
         private static bool wasDead;
+        private static int groundMask;
+        private static readonly RaycastHit[] groundHits = new RaycastHit[16];
         private static float graceUntil;
         private static int graceScene = -1;
         private static Giantess windG;
@@ -354,8 +356,15 @@ namespace RealityCheck
             Vector3 pos = foot;
             float reach = (float)(0.2 * s.Height / Math.Max(1e-6, lastMpu));
             float best = float.MaxValue;
-            foreach (var hit in Physics.RaycastAll(foot + Vector3.up * 0.05f * reach, Vector3.down, reach, ~0, QueryTriggerInteraction.Ignore))
+            // no allocation, ground-like layers only (not her, you, items or flying debris), reach capped
+            if (groundMask == 0) groundMask = ~LayerMask.GetMask("Giantess", "Player", "Item", "UI", "Ignore Raycast");
+            reach = Mathf.Min(reach, 200f);
+            int nh = Physics.RaycastNonAlloc(foot + Vector3.up * 0.05f * reach, Vector3.down, groundHits, reach, groundMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < nh; i++)
+            {
+                var hit = groundHits[i];
                 if (hit.distance < best && !hit.transform.IsChildOf(g.transform)) { best = hit.distance; pos = hit.point; }
+            }
             prints.Add(new Print
             {
                 pos = pos, radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
@@ -439,12 +448,22 @@ namespace RealityCheck
             if (best == null) return;
             var body = Plugin.BodyOf(Plugin.CharacterOf(best));
             var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(best)), best);
+            // the print goes where her sole is, not where you stood: on a near miss there is no print under you
+            if (best.animator == null) return;
+            var lf = best.animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rf = best.animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (lf == null || rf == null) return;
+            Vector3 you = me.transform.position;
+            Vector3 foot = (lf.position - you).sqrMagnitude < (rf.position - you).sqrMagnitude ? lf.position : rf.position;
+            double mpu = Math.Max(1e-6, Plugin.MetresPerUnit());
+            Vector2 d2 = new Vector2(foot.x - you.x, foot.z - you.z);
+            if (d2.magnitude > s.FootLength / mpu + 1) return;   // ankle bone: the sole reaches a foot length
             double heat = StompPrintHeat(s);
             heat = Math.Max(heat, 0.2 * s.GroundPressurePa / 2.2e6);   // at least a normal step's warmth
             if (heat < 0.5) return;
             prints.Add(new Print
             {
-                pos = me.transform.position, radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
+                pos = new Vector3(foot.x, you.y, foot.z), radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
                 tau = Math.Min(1800, Math.Max(60, 30 * Math.Sqrt(s.K))),
                 water = PrintWater(null),
             });
@@ -562,6 +581,13 @@ namespace RealityCheck
             drawAtYou = drawVec.magnitude;
             drawWind = drawVec;
             printAtYou = PrintHeat(me.transform.position, mpu);
+            // Standing in a glowing print behind your shield: the heat slowly wears the shield down
+            // (from 60 °C up, 1%/s, up to 5%/s on molten ground).
+            if (printAtYou > 60 && me.isShielding && me.shield != null && !me.killed)
+            {
+                float rate = Mathf.Clamp((float)(printAtYou - 60) / 400f, 0.01f, 0.05f);
+                me.DamageShield(rate * me.shield.maxCharge.GetModifiedValue * (float)dt, DamageTags.IgnoreDamageCall | DamageTags.IgnoreDifficulty | DamageTags.NonLethal | DamageTags.IgnoreShieldAnimation);
+            }
             lastMpu = mpu;
             WarmSpots.Clear();
             foreach (var a in spots) WarmSpots.Add((a.pos, (float)(a.r / System.Math.Max(1e-6, mpu)), (float)a.t));
@@ -638,6 +664,9 @@ namespace RealityCheck
             double hearth = Hearth.Radiant(PlayerDriver.LocalPlayer.transform.position);   // anvil forge, cauldron fire
             radiant += hearth;
             double feel = touching ? Math.Max(air, SizeStats.NormalSkinC) : air + radiant / ExchangeW_m2K;
+            // Standing on a warm print: your soles take its warmth too (through the shoe, about a fifth of it).
+            double groundFeel = !inside && printAtYou >= 0.5 ? Math.Min(15, 0.2 * printAtYou) : 0;
+            feel += groundFeel;
 
             // Interactions: the game only moves the camera, so the contact comes from what she is doing.
             var act = Interaction(nearG);
@@ -703,6 +732,7 @@ namespace RealityCheck
             // Your skin does not jump to a new temperature: the felt value follows in ~20 s.
             feltSmooth = double.IsNaN(feltSmooth) ? feel : feltSmooth + (feel - feltSmooth) * Math.Min(1, dt / Plugin.BodyTimeScale.Value / FeelSeconds); // ~30 s real-time average
             feel = feltSmooth;
+            if (Mushroom.Active) feel = Math.Max(feel, 22);   // the mushroom: warm inside, whatever the air
 
             // Shrunk: you make less heat (k^2.25) but lose it over relatively more skin (k²), and your
             // small body warms and chills much faster (heat capacity k³) – like a mouse.
@@ -801,6 +831,8 @@ namespace RealityCheck
                 source = (act.name != null || touching ? source : gts >= 0.5 ? $" <color={{0}}>– GTS +{Fmt.Num(gts)} °</color>" : "")
                          + $" <color={{0}}>– fire +{Fmt.Num(hearth / ExchangeW_m2K)} °</color>";
             }
+            if (groundFeel >= 0.3) source += $" <color={{0}}>– ground +{Fmt.Num(groundFeel)} °</color>";
+            if (Mushroom.Active) source += " <color={0}>– mushroom</color>";
             source = string.Format(source, PausePanel.Dim);
 
             string breath = mix > 0.05
