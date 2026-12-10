@@ -1,6 +1,6 @@
-# LethalFantasy – RealityCheck
+<p align="center"><img src="docs/images/realitycheck_banner.svg" alt="LethalFantasy RealityCheck – What would it really be like?" width="600"></p>
 
-*What would it really be like?*
+# LethalFantasy – RealityCheck
 
 A BepInEx plugin for **LethalFantasy** that puts the giantesses' size into
 real-world terms. How heavy is she, how hot, how loud, how far could she throw
