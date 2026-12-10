@@ -3,9 +3,11 @@
 <defs>
 <pattern id="rs-g" x="110" y="90" width="44.8" height="44.8" patternUnits="userSpaceOnUse"><path class="gl" d="M44.8 0H0V44.8"/></pattern>
 <g id="rs-c"><circle class="c" r="7"/><circle class="c" cx="9" cy="-4" r="9"/><circle class="c" cx="20" r="7"/><rect class="c" width="20" height="7"/><path class="ch" d="M3 -5Q7 -12 14 -10"/></g>
+<clipPath id="rs-clip"><rect x="60" y="50" width="500" height="510" rx="28"/></clipPath>
 </defs>
 <rect class="bg" width="1280" height="640"/><rect width="1280" height="640" fill="url(#rs-g)"/>
-<g transform="translate(110,90) scale(2.8)">
+<rect x="60" y="50" width="500" height="510" rx="28" fill="#0c1526"/>
+<g clip-path="url(#rs-clip)"><rect x="60" y="50" width="500" height="510" fill="url(#rs-g)"/><g transform="translate(110,90) scale(2.8)">
 <use href="#rs-c" transform="translate(14,34)"/><use href="#rs-c" transform="translate(56,20) scale(.8)"/><use href="#rs-c" transform="translate(18,64) scale(.6)"/>
 <path class="da" d="M70 50H118"/>
 <path class="d" d="M9 114h11v18H9z M22 132V121l7-7 7 7v11z M38 104h10v28H38z M90 132v-9l6-6 6 6v9z"/>
@@ -18,7 +20,8 @@
 <path class="pr" d="M108 94V110M104.5 106L108 110L111.5 106M131 94V110M127.5 106L131 110L134.5 106"/>
 <path class="dm" d="M146 131V18M141 131H151M141 18H151M146 18L143 24M146 18L149 24M146 131L143 125M146 131L149 125"/><rect class="lb" x="139" y="64" width="14" height="18" rx="3"/><text class="lt" x="146" y="78" text-anchor="middle">?</text>
 <path class="gr" d="M6 132H106Q112 132 114 136H123Q125 132 131 132H140"/><path class="ck" d="M112 136L106 142L100 141M125 136L131 142L136 141M118.5 136L118 144"/>
-</g>
+</g></g>
+<rect x="60" y="50" width="500" height="510" rx="28" fill="none" stroke="#2a4470" stroke-width="2"/>
 <text class="t3" x="606" y="214" font-family="Segoe UI,Inter,Helvetica,Arial,sans-serif" font-size="22" letter-spacing="6">LETHALFANTASY</text>
 <text x="600" y="306" font-family="Segoe UI,Inter,Helvetica,Arial,sans-serif" font-size="88" font-weight="500" letter-spacing="-1"><tspan class="t1">Reality</tspan><tspan class="t2">Check</tspan></text>
 <text class="t1" x="606" y="362" font-family="Segoe UI,Inter,Helvetica,Arial,sans-serif" font-size="32">What would it really be like?</text>
