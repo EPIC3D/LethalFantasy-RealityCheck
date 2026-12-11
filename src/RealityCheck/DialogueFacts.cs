@@ -19,10 +19,8 @@ namespace RealityCheck
             new Dictionary<string, (string, Func<string, SizeStats, WeightUnits, string>)>
         {
             // Sky and space
-            ["BLUETWIN_DIALOGUE_IDLE_NIGHTTIME_3_3"] = ("Selena", (n, s, u) => GrabFrom(n, s, u, MoonDistanceM, "the moon",
-                "Earth would be a ball under her foot – and her big toe as big as the Moon itself.")),
-            ["AKIPO_DIALOGUE_LEVELSTART_DAWN_3_2"] = ("Akipo", (n, s, u) => GrabFrom(n, s, u, SunDistanceM, "the Sun",
-                "The Sun itself would be smaller than her fingernail.")),
+            ["BLUETWIN_DIALOGUE_IDLE_NIGHTTIME_3_3"] = ("Selena", (n, s, u) => GrabFrom(n, s, u, MoonDistanceM, "the Moon", "big toe", 0.025, 3_474_000)),
+            ["AKIPO_DIALOGUE_LEVELSTART_DAWN_3_2"] = ("Akipo", (n, s, u) => GrabFrom(n, s, u, SunDistanceM, "the Sun", "big toe", 0.025, 1_392_700_000)),
             ["BLUETWIN_DIALOGUE_GROW_END_11_3"] = ("Selena", (n, s, u) =>
                 $"To collapse like a star, {Hud(n)} would need 1.4 Suns of mass – she's {Fmt.Num(2.8e30 / s.Mass)}× too light."),
             ["BLUETWIN_DIALOGUE_LEVELSTART_DUSK_FIRST_2_1"] = ("Selena", (n, s, u) =>
@@ -70,7 +68,7 @@ namespace RealityCheck
             // Ground and sea
             ["AKIPO_DIALOGUE_WALKING_WARN_10"] = ("Akipo", (n, s, u) =>
                 $"{Hud(n)}'s steps shake like an M{s.StepMagnitude:0.0} quake – felt {Fmt.Length(s.StepFeltDistance, u)} away."),
-            ["AKIPO_DIALOGUE_TITLE_RANDOM_10"] = ("Akipo", (n, s, u) => s.Height * 0.28 >= 11_000
+            ["AKIPO_DIALOGUE_TITLE_RANDOM_10"] = ("Akipo", (n, s, u) => s.Height * 0.335 >= 11_000
                 ? $"Even the deepest ocean trench (11 km) wouldn't reach {Hud(n)}'s knees."
                 : $"The average ocean (3.7 km deep) would reach {Hud(n)}'s {BodyLevel(3700 / s.Height)}."),
             ["BLUETWIN_DIALOGUE_TITLE_RANDOM_10_1"] = ("Selena", (n, s, u) =>
@@ -104,9 +102,9 @@ namespace RealityCheck
             {
                 string key = __instance?.lastExpression.text;
                 if (key != null) try { Steam.Talk(__instance.lastExpression.character, Localization.GetString(key)); } catch { }   // her words steam in the cold
-                if (key == null || !Lines.TryGetValue(key, out var entry)) return;
-                foreach (var (n, s) in PausePanel.Current())
-                    if (n == entry.who && s.Height > 0) { HudPanel.Announce(entry.fact(n, s, Plugin.Units.Value)); return; }
+                if (key == null || !Lines.ContainsKey(key)) return;
+                pendingKey = key; pendingUntil = UnityEngine.Time.unscaledTime + 15f;
+                Retry();
             }
             catch (Exception e)
             {
@@ -114,12 +112,56 @@ namespace RealityCheck
             }
         }
 
+        // At the level start she may not be measured yet: the fact waits (up to 15 s) until she is.
+        private static string pendingKey;
+        private static float pendingUntil;
+        internal static void Retry()
+        {
+            if (pendingKey == null) return;
+            if (UnityEngine.Time.unscaledTime > pendingUntil) { pendingKey = null; return; }
+            try
+            {
+                var entry = Lines[pendingKey];
+                foreach (var (n, s) in PausePanel.Current())
+                    if (n == entry.who && s.Height > 0) { pendingKey = null; HudPanel.Announce(entry.fact(n, s, Plugin.Units.Value)); return; }
+            }
+            catch (Exception e) { pendingKey = null; Plugin.Log.LogWarning("Dialogue fact: " + e.Message); }
+        }
+
         private static string Hud(string name) => HudPanel.Colored(name);
         private static double K3(SizeStats s) => s.K * s.K * s.K;
 
         /// <summary>How tall she'd have to be to reach something at distance d (on tiptoe, arms up).</summary>
-        private static string GrabFrom(string n, SizeStats s, WeightUnits u, double d, string what, string tail) =>
-            $"To really grab {what}, {Hud(n)} would have to be {Fmt.Length(d / Reach, u)} tall – {Fmt.Num(d / Reach / s.Height)}× her size now. {tail}";
+        /// <param name="part">a small body part, about partM wide at natural size, set against the object (whatM wide)</param>
+        private static string GrabFrom(string n, SizeStats s, WeightUnits u, double d, string what, string part, double partM, double whatM)
+        {
+            double h = d / Reach, f = h / s.Height;
+            double kg = s.Mass * f * f * f;   // the same body, scaled up: mass grows with the cube
+            string au = h >= 0.1 * AuM ? $" ({Fmt.Num(h / AuM)} AU)" : "";
+            double r = partM * s.K * f / whatM;   // her part at that size against the object
+            string like = r > 0.8 && r < 1.25 ? $"as wide as {what}" : r < 1 ? $"{Fmt.Num(100 * r)}% as wide as {what}" : $"{Fmt.Num(r)}× as wide as {what}";
+            return $"To grab {what}, {Hud(n)} must be {Fmt.Length(h, u)} tall{au}, weighing {CosmicMass(kg)} – her {part} {like}.";
+        }
+
+        private const double AuM = 149_597_870_700, SunKg = 1.989e30, EarthKg = 5.972e24;
+
+        /// <summary>A mass among the planets, stars and galaxies, next to a well-known one of about its size.</summary>
+        private static readonly (double kg, string name)[] Cosmic =
+        {
+            (7.35e22, "the Moon"), (5.97e24, "the Earth"), (1.02e26, "Neptune"), (5.68e26, "Saturn"), (1.90e27, "Jupiter"), (SunKg, "the Sun"),
+            (200 * SunKg, "the heaviest known star"), (800 * SunKg, "the Pleiades star cluster"),
+            (4_000 * SunKg, "the Orion Nebula with all its stars"), (4e6 * SunKg, "the Milky Way's central black hole"),
+            (1.5e12 * SunKg, "the Milky Way"),
+        };
+        private static string CosmicMass(double kg)
+        {
+            // the biggest one it still outweighs ("4× the Orion Nebula" reads better than "0.15× Jupiter"),
+            // unless the next one up is nearly the same
+            var best = Cosmic[0];
+            foreach (var c in Cosmic) if (c.kg <= kg * 1.25) best = c;
+            double r = kg / best.kg;
+            return r > 0.8 && r < 1.25 ? $"as much as {best.name}" : $"{Fmt.Num(r)}× {best.name}";
+        }
 
         /// <summary>Heart rate, and the blood it pumps compared with rivers (5 L/min at natural size, fantasy ×k³).</summary>
         private static string Heartbeat(string n, SizeStats s, WeightUnits u)
@@ -144,7 +186,7 @@ namespace RealityCheck
             : m < 12_000 ? "among icy cirrus clouds" : "above all clouds";
 
         private static string BodyLevel(double fraction) =>
-            fraction < 0.05 ? "ankles" : fraction < 0.28 ? "shins" : fraction < 0.5 ? "thighs" : fraction < 0.72 ? "waist"
+            fraction < 0.05 ? "ankles" : fraction < 0.33 ? "shins" : fraction < 0.55 ? "thighs" : fraction < 0.7 ? "waist"
             : fraction < 0.87 ? "chest" : fraction < 1 ? "chin" : "head – she'd be underwater";
     }
 }

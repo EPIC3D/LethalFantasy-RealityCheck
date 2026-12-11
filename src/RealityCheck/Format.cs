@@ -253,8 +253,7 @@ namespace RealityCheck
             (6.5e10, "Three Gorges Dam"),
             (2e11, "a huge iceberg"),
             (5e11, "all humans"),
-            (1.45e12, "a week of Niagara water"),
-            (3.1e12, "2 weeks of Niagara water"),
+            (1.5e12, "Uluru"),
             (7.4e12, "Loch Ness water"),
             (2.2e13, "Lake Como water"),
             (8.9e13, "Lake Geneva water"),
@@ -298,10 +297,8 @@ namespace RealityCheck
             (1.1e6, "Wembley"),
             (3.8e6, "Central Park pond"),
             (1e7, "a large reservoir"),
-            (4.3e7, "5 h of Niagara"),
-            (2.07e8, "1 day of Niagara"),
-            (5.62e8, "Sydney Harbour"),
-            (2e9, "10 days of Niagara"),
+            (2.8e7, "the concrete of Three Gorges Dam"),
+            (5.8e8, "Uluru"),
             (7.4e9, "Loch Ness"),
             (2.24e10, "Lake Como"),
             (8.9e10, "Lake Geneva"),
@@ -344,10 +341,8 @@ namespace RealityCheck
             (1e6, "a small lake"),
             (3.8e6, "Central Park pond"),
             (1e7, "a large reservoir"),
-            (4.3e7, "5 h of Niagara"),
-            (2.07e8, "1 day of Niagara"),
-            (5.62e8, "Sydney Harbour"),
-            (2e9, "10 days of Niagara"),
+            (2.8e7, "the concrete of Three Gorges Dam"),
+            (5.8e8, "Uluru"),
             (7.4e9, "Loch Ness"),
             (2.24e10, "Lake Como"),
             (8.9e10, "Lake Geneva"),
@@ -460,6 +455,8 @@ namespace RealityCheck
         };
 
         public static string LikeHeight(double m) => Nearest(Heights, m);
+        /// <summary>The height examples, lowest first (the holographic tape marks them).</summary>
+        internal static (double m, string en)[] HeightMarks => Heights;
 
         /// <summary>Rounded count for people-friendly numbers: 6.6 · 47 · 1 500 · 11 000 · 2.3 million.</summary>
         public static string Round(double x)

@@ -43,6 +43,7 @@ namespace RealityCheck
                         float drop = st.peakY - feet;
                         if (drop > 0.15f * h && Time.time - st.upAt > 0.4f)
                         {
+                            LevelReport.Jump(g, drop * FeelPanel.lastMpu);
                             FeelPanel.AddJumpLanding(g, lf.position, drop);
                             FeelPanel.AddJumpLanding(g, rf.position, drop);
                         }

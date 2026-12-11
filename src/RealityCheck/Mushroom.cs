@@ -67,6 +67,7 @@ namespace RealityCheck
         internal static void Eat()
         {
             eatenAt = Time.time;
+            LevelReport.Mushroom();
             Plugin.Log.LogInfo("[Mushroom] eaten: rainbow and no cold for " + Duration + " s");
         }
 
@@ -103,40 +104,4 @@ namespace RealityCheck
         }
     }
 
-}
-
-namespace RealityCheck
-{
-    /// <summary>The game's mushroom is a rare loot item and stays rare; logs the loot table (TestBoost makes it common for tests).</summary>
-    [HarmonyLib.HarmonyPatch(typeof(ItemSpawnList), nameof(ItemSpawnList.CreateItemTable))]
-    internal static class MushroomSpawn
-    {
-        private const bool TestBoost = false;
-        private static void Prefix(ItemSpawnList __instance)
-        {
-            try
-            {
-                if (!Plugin.Mushrooms.Value || __instance.spawnList == null) return;
-                var l = __instance.spawnList;
-                float sum = 0; int n = 0, at = -1;
-                var names = new System.Text.StringBuilder();
-                for (int i = 0; i < l.Count; i++)
-                {
-                    var it = l[i].item;
-                    if (it == null) continue;
-                    string nm = it.name + "/" + it.displayName;
-                    names.Append(nm).Append('=').Append(l[i].weight.ToString("0.##")).Append(", ");
-                    if (nm.ToLowerInvariant().Contains("mushroom")) at = i;
-                    else if (l[i].weight > 0) { sum += l[i].weight; n++; }
-                }
-                Plugin.Log.LogInfo("[Mushroom] loot table: " + names);
-                if (at < 0) { Plugin.Log.LogInfo("[Mushroom] no mushroom in this loot table"); return; }
-                var e = l[at];
-                float want = n > 0 ? sum / n : 1f;
-                // test only (makes it as common as average food): left off, the mushroom stays rare as the game has it (user)
-                if (TestBoost && e.weight < want) { e.weight = want; l[at] = e; Plugin.Log.LogInfo("[Mushroom] spawn weight raised to " + want.ToString("0.##")); }
-            }
-            catch (System.Exception ex) { Plugin.Log.LogWarning("[Mushroom] spawn: " + ex.Message); }
-        }
-    }
 }

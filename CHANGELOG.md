@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.0 – Holographic measuring tape, level report, measured bodies
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.
+
+**Holographic measuring tape** (off by default; `[HUD] HoloTape`, toggle key H)
+
+- A see-through tape beside the giantess you look at: her name and height, round
+  ticks (metres, or feet with Imperial units), the well-known heights she has
+  reached, each linked to the tape.
+- Her body levels on the tape, read from her skeleton so they follow her pose:
+  shoulders, bust, waist, hips, knee, ankle.
+- A ring around the foot she stands on: sole area, ground pressure, her weight.
+- Your distance to her.
+- Zoom onto a part of her (head, chest, hips, hand, arm, leg, foot, toes) to see
+  its numbers; the rest of the hologram fades out meanwhile.
+- Up close or when she is huge, the tape runs straight up through her middle.
+
+**Level report** (`[HUD] LevelReport`)
+
+- When a mission is complete – or you die – a short report: how big she grew,
+  her weight, steps, stomps, jumps and strongest quake, how far you walked, the
+  coldest and hottest you felt, mushrooms eaten.
+
+**Bodies**
+
+- Proportions measured on the game's models: leg length, knee height and
+  shoulder width now follow them.
+- Natural weights include the bust (Akipo 55 kg, Red 68 kg, Blue 66 kg) and her
+  current clothes and shoes are added.
+- "Natural size" line on the SIZE page; wisdom tooth (with crown surface), lips
+  furrows, goosebumps in the cold.
+
+**Other**
+
+- Her Moon and Sun lines get a fact every time: how tall she would have to be to
+  grab them, and what her weight would match.
+- New comparisons: Uluru, the concrete of Three Gorges Dam (river-flow and
+  Sydney Harbour examples removed).
+- Replies to her lines are always shown, even after a scene change.
+
 ## 0.4.2 – Forge heat, edible mushrooms, calmer steam
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.

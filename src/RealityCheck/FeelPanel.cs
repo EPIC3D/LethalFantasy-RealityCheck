@@ -733,6 +733,7 @@ namespace RealityCheck
             feltSmooth = double.IsNaN(feltSmooth) ? feel : feltSmooth + (feel - feltSmooth) * Math.Min(1, dt / Plugin.BodyTimeScale.Value / FeelSeconds); // ~30 s real-time average
             feel = feltSmooth;
             if (Mushroom.Active) feel = Math.Max(feel, 22);   // the mushroom: warm inside, whatever the air
+            LevelReport.Feel(feel, core);
 
             // Shrunk: you make less heat (k^2.25) but lose it over relatively more skin (k²), and your
             // small body warms and chills much faster (heat capacity k³) – like a mouse.

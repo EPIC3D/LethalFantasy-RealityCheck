@@ -477,6 +477,12 @@ namespace RealityCheck
         {
             double ph = Plugin.YouHeight, pm = Plugin.YouMass;
             Section(sb, showName ? name.ToUpperInvariant() : "GIANTESS → NORMAL");
+            {
+                // what all of this starts from: her natural size, the clothes she has on now, her bust
+                var c = name == "Solana" ? CharacterType.RedTwin : name == "Selena" ? CharacterType.BlueTwin : CharacterType.Akipo;
+                double cl = Clothes.Kg(c), body = s.BaseMass - cl;
+                Line(sb, "Natural size", $"{Fmt.Length(s.BaseHeight, u)} · {Fmt.Mass(body, u)} <color={Dim}>+ {Fmt.Mass(cl, u)} clothes · bust {Fmt.Mass(Plugin.BustOf(name), u)} each</color>");
+            }
             Line(sb, "Weight", $"{Fmt.Mass(s.Mass, u)} · {Fmt.Num(s.Mass / pm)}× you <color={Dim}>~{Fmt.LikeMass(s.Mass)}</color>");
             Line(sb, "Foot", $"{Fmt.Length(s.FootLength, u)} × {Fmt.Length(s.FootWidth, u)} <color={Dim}>~{Fmt.LikeLength(s.FootLength)}</color> <color={Dim}>{Fmt.Num(s.FootLength / ph)}× your height</color>");
             Line(sb, "Sole area", $"{Fmt.Area(s.SoleArea, u)} per foot <color={Dim}>as big as {Fmt.LikeArea(s.SoleArea)}</color>");
@@ -573,6 +579,13 @@ namespace RealityCheck
             // Lips: ~5 cm wide, ~10 cm² at natural size.
             double lipW = 0.05 * s.K, lipA = 0.001 * s.K * s.K;
             Line(sb, "Lips", $"{Fmt.Length(lipW, u)} wide " + Ex(Fmt.LikeLength(lipW)) + $" <color={Dim}>{Fmt.Area(lipA, u)}</color>");
+            // A wisdom tooth: crown ~1 cm wide, ~2 cm tall with its roots, ~2 g at natural size.
+            double toothH = 0.02 * s.K, toothW = 0.01 * s.K, toothKg = 0.002 * s.K * s.K * s.K;
+            Line(sb, "Wisdom tooth", $"{Fmt.Length(toothH, u)} tall " + Ex(Fmt.LikeHeight(toothH)) +
+                $" <color={Dim}>{Fmt.Length(toothW, u)} wide, {Fmt.Mass(toothKg, u)} ~{Fmt.LikeMass(toothKg)}</color>");
+            Note(sb, $"with its roots; the crown above the gum is {Fmt.Length(0.007 * s.K, u)} tall");
+            double chew = 1e-4 * s.K * s.K;   // its chewing surface: ~1 cm × 1 cm at natural size
+            Note(sb, $"the top of its crown (where it chews): {Fmt.Area(chew, u)}, as big as {Fmt.LikeArea(chew)}");
             // Her pinky nail: ~8 × 7 mm, ~0.4 mm thick.
             double nailArea = 0.008 * 0.007 * s.K * s.K, nailThick = 0.0004 * s.K;
             Line(sb, "Pinky nail", $"{Fmt.Area(nailArea, u)} " + Ex(Fmt.LikeArea(nailArea)) + $" <color={Dim}>{Fmt.Length(nailThick, u)} thick</color>");
@@ -732,9 +745,9 @@ namespace RealityCheck
 
         /// <summary>The part of her standing body at that share of her height.</summary>
         private static string CloudPart(double f) =>
-            f < 0.015 ? "her toes" : f < 0.03 ? "her feet" : f < 0.05 ? "her ankles" : f < 0.2 ? "her calves" : f < 0.3 ? "her knees"
-            : f < 0.45 ? "her thighs" : f < 0.53 ? "her hips" : f < 0.62 ? "her waist" : f < 0.7 ? "her belly" : f < 0.8 ? "her chest"
-            : f < 0.85 ? "her shoulders" : "her neck";
+            f < 0.015 ? "her toes" : f < 0.03 ? "her feet" : f < 0.05 ? "her ankles" : f < 0.29 ? "her calves" : f < 0.37 ? "her knees"
+            : f < 0.55 ? "her thighs" : f < 0.6 ? "her hips" : f < 0.66 ? "her waist" : f < 0.7 ? "her belly" : f < 0.8 ? "her chest"
+            : f < 0.86 ? "her shoulders" : "her neck";   // the models' long legs (measured 2026-12-03)
 
         internal static string Power(double w) =>
             w < 1e3 ? Fmt.Num(w) + " W" : w < 1e6 ? Fmt.Num(w / 1e3) + " kW" : w < 1e9 ? Fmt.Num(w / 1e6) + " MW" : w < 1e12 ? Fmt.Num(w / 1e9) + " GW" : Fmt.Num(w / 1e12) + " TW";
@@ -760,7 +773,13 @@ namespace RealityCheck
             // On a thick soft layer the dent depends on YOUR footprint, not on how thick the layer is: your feet
             // (~0.25 m, ~15 kPa) on ~20 kPa tissue sink ~15 cm at most – the same at any size of hers.
             double lipThick = 0.015 * k, sinkLip = Math.Min(0.75 * lipThick, 0.15 * Plugin.YouHeight / 1.75);
-            Line(sb, "Lips", "smooth, " + Ex(sinkLip < 0.75 * lipThick ? "soft like a gel mattress" : "soft as a gel cushion") +
+            // The lip surface has fine vertical furrows (~0.2 mm deep, ~1 mm apart at natural size): at her size
+            // they become ditches and then valleys.
+            double furrowD = 0.0002 * k, furrowGap = 0.001 * k, ph2 = Plugin.YouHeight;
+            string surface = furrowD < 0.02 ? "smooth, "
+                : furrowD < 0.5 * ph2 ? $"finely ridged ({Fmt.Length(furrowGap, u)} apart, {Fmt.Length(furrowD, u)} deep), "
+                : $"furrowed: soft ditches {Fmt.Length(furrowD, u)} deep every {Fmt.Length(furrowGap, u)}, ";
+            Line(sb, "Lips", surface + Ex(sinkLip < 0.75 * lipThick ? "soft like a gel mattress" : "soft as a gel cushion") +
                 $" <color={Dim}>no hair, thin skin; standing on them you'd sink in {Fmt.Length(sinkLip, u)} ({Fmt.Length(lipThick, u)} of soft tissue down to the teeth)</color>");
             // Her nail's surface: hard and smooth, with faint lengthwise ridges (~20 µm high at natural size).
             double nailRidge = 0.00002 * k;
@@ -771,6 +790,11 @@ namespace RealityCheck
                 : nailRidge < 0.4 ? "hard, " + Ex("long ridges like kerbs")
                 : "hard, " + Ex("long ridges like low walls");
             Line(sb, "Nail surface", nailFeel + $" <color={Dim}>ridges {Fmt.Length(nailRidge, u)} high</color>");
+            if (HudPanel.Goosebumps(s, out double gbH, out double gbGap, out double gbAir))
+            {
+                Line(sb, "Goosebumps", Ex(HudPanel.GoosebumpLike(gbH)) + $" <color={Dim}>bumps {Fmt.Length(gbH, u)} high, {Fmt.Length(gbGap, u)} apart</color>");
+                Note(sb, $"the air around her is {Fmt.Temp(gbAir, u)}: her skin pulls up in the cold");
+            }
         }
 
         private static void TouchPage(StringBuilder sb, SizeStats s, WeightUnits u)
@@ -818,8 +842,16 @@ namespace RealityCheck
             // A kiss on the cheek: how it feels to you – her lips' warmth and softness, nothing more.
             double lipC = skinR + 1, lips = 0.05 * s.K;
             string lipsCover = lips >= ph ? "all of you" : lips >= 0.5 * ph ? "half of you" : lips >= 0.25 * ph ? "your head and chest" : lips >= 0.1 * ph ? "your face" : "your cheek";
-            Line(sb, "A kiss", $"warm and very soft " + Ex(lips >= 0.25 * ph ? "like sinking into a warm waterbed" : "like a warm, soft pillow") +
-                $" <color={Dim}>{Fmt.Temp(lipC, u)}, her lips cover {lipsCover}</color>");
+            if (lips >= 20 * ph)
+            {
+                // far bigger than you: not a kiss you feel as lips – a warm soft wall, you end up in one furrow
+                double furrow = 0.0002 * s.K;
+                Line(sb, "A kiss", "a warm, soft wall " + Ex($"{Fmt.Length(lips, u)} wide, like a hillside of gel") +
+                    $" <color={Dim}>{Fmt.Temp(lipC, u)}; " + (furrow >= ph ? $"you'd vanish in one of her lip furrows ({Fmt.Length(furrow, u)} deep)" : $"her lip furrows {Fmt.Length(furrow, u)} deep") + "</color>");
+            }
+            else
+                Line(sb, "A kiss", $"warm and very soft " + Ex(lips >= 0.25 * ph ? "like sinking into a warm waterbed" : "like a warm, soft pillow") +
+                    $" <color={Dim}>{Fmt.Temp(lipC, u)}, her lips cover {lipsCover}</color>");
             sb.AppendLine();
 
 
