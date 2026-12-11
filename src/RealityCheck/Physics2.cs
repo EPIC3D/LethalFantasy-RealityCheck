@@ -236,7 +236,7 @@ namespace RealityCheck
             ("Niagara Falls", 2400, 1200),
         };
 
-        public double ShoulderWidth => 0.26 * Height;
+        public double ShoulderWidth => 0.19 * Height;   // narrow anime shoulders (measured on the game's models, 2026-12-03)
         /// <summary>Cooling (W) from standing under a waterfall: only the part of it that falls on her counts.</summary>
         public double WaterfallCoolingW(double flow, double width) =>
             flow * Math.Min(1, ShoulderWidth / width) * WaterDensity * 4186 * (NormalSkinC - RiverC) * FallContact;
@@ -375,7 +375,7 @@ namespace RealityCheck
             ("Head", 0.130, 0.0668),
             ("Hand", 0.108, 0.0056),
             ("Arm", 0.440, 0.0449),
-            ("Leg", 0.491, 0.2088),
+            ("Leg", 0.565, 0.2088),   // hip joint to floor: the models have long legs (measured on the game's models, 2026-12-03)
             ("Foot", 0.152, 0.0129),
         };
 

@@ -16,12 +16,13 @@ namespace RealityCheck
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.4.2";
+        public const string Version = "0.5.0";
 
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> HudWeight;
         internal static ConfigEntry<WeightUnits> Units;
+        internal static ConfigEntry<bool> BodyProbeOn;
         internal static ConfigEntry<bool> HudPanelEnabled, HudTips, HudInfo, HudOnLook;
         internal static ConfigEntry<float> TickerInterval;
         internal static ConfigEntry<TipPosition> TipPosition;
@@ -34,6 +35,8 @@ namespace RealityCheck
         internal static ConfigEntry<float> AkipoHeight, AkipoMass, RedHeight, RedMass, BlueHeight, BlueMass;
         internal static ConfigEntry<float> PlayerHeight, PlayerMass;
         internal static ConfigEntry<float> AkipoBust, RedBust, BlueBust;
+        internal static ConfigEntry<bool> LevelReportOn, HoloScaleOn;
+        internal static ConfigEntry<KeyCode> HoloKey;
 
         private void Awake()
         {
@@ -58,7 +61,11 @@ namespace RealityCheck
             FeelEnabled = Config.Bind("Feel", "Show", true, "Bottom-left: how warm it feels to you and how your body copes.");
             HeatGameplay = Config.Bind("Feel", "HerHeatEffects", true, "Her body heat builds up on the map, draws wind towards her, and too much of it makes you faint (screen effect only, no damage).");
             FrostScreen = Config.Bind("Feel", "FrostScreen", true, "Frost creeps in from the screen edges as you get cold.");
-            Mushrooms = Config.Bind("Feel", "Mushrooms", true, "A few odd mushrooms grow on each map: walk into one to eat it - the world shimmers in rainbow colours for 90 s and the cold cannot touch you meanwhile.");
+            BodyProbeOn = Config.Bind("Debug", "BodyProbe", false, "Developer tool: F8 measures the giantess models in the level and writes their proportions to the log.");
+            HoloScaleOn = Config.Bind("HUD", "HoloTape", false, "A holographic measuring tape beside the giantess you look at: her height, metre ticks and the well-known heights she has reached.");
+            HoloKey = Config.Bind("HUD", "HoloTapeKey", KeyCode.H, "Key that switches the holographic measuring tape on and off (None = settings only).");
+            LevelReportOn = Config.Bind("HUD", "LevelReport", true, "When the mission is complete, a report in the middle of the screen: how big she grew, her steps, stomps, jumps and strongest quake, how far you walked, the coldest and hottest you felt.");
+            Mushrooms = Config.Bind("Feel", "Mushrooms", true, "Hold one of the game's (rare) mushrooms and press Use to eat it: the world shimmers in rainbow colours for 90 s and the cold cannot touch you meanwhile.");
             ColdGameplay = Config.Bind("Feel", "ColdEffects", true, "Survival: the cold slows you a little and your stamina refills slower; lasting frostbite or a deeply chilled body kills you (you come back as after being stepped on).");
             HeatModelSetting = Config.Bind("Feel", "HerHeatModel", HeatModel.Real, "Her body heat on the map: Real = whale-like slow metabolism (hardly felt), Fantasy = every cell works like ours (her heat builds up, she can overheat).");
             FeelOnChange = Config.Bind("Feel", "OnlyOnChange", true, "Show the bottom-left panel only when your state changes, while a giantess warms or blows on you, or when it is dangerous.");
@@ -79,14 +86,14 @@ namespace RealityCheck
 
             // Natural (k = 1) body of each character. The game does not state them – edit to taste.
             AkipoHeight = Range("Bodies", "AkipoHeight", 1.62f, 1.3f, 2.2f, "Akipo's natural height in metres.");
-            AkipoMass = Range("Bodies", "AkipoMass", 54f, 35f, 120f, "Akipo's natural weight in kg.");
+            AkipoMass = Range("Bodies", "AkipoMass", 55f, 35f, 120f, "Akipo's natural weight in kg (her bust included).");
             RedHeight = Range("Bodies", "RedTwinHeight", 1.72f, 1.3f, 2.2f, "Red Twin's natural height in metres.");
-            RedMass = Range("Bodies", "RedTwinMass", 66f, 35f, 120f, "Red Twin's natural weight in kg.");
+            RedMass = Range("Bodies", "RedTwinMass", 68f, 35f, 120f, "Red Twin's natural weight in kg (her bust included).");
             BlueHeight = Range("Bodies", "BlueTwinHeight", 1.70f, 1.3f, 2.2f, "Blue Twin's natural height in metres.");
-            BlueMass = Range("Bodies", "BlueTwinMass", 64f, 35f, 120f, "Blue Twin's natural weight in kg.");
-            AkipoBust = Range("Bodies", "AkipoBustKg", 0.6f, 0.1f, 5f, "Weight of one breast in kg at natural size (anime proportions).");
-            RedBust = Range("Bodies", "RedTwinBustKg", 1.5f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
-            BlueBust = Range("Bodies", "BlueTwinBustKg", 1.4f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
+            BlueMass = Range("Bodies", "BlueTwinMass", 66f, 35f, 120f, "Blue Twin's natural weight in kg (her bust included).");
+            AkipoBust = Range("Bodies", "AkipoBustKg", 1.1f, 0.1f, 5f, "Weight of one breast in kg at natural size (anime proportions).");
+            RedBust = Range("Bodies", "RedTwinBustKg", 2.5f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
+            BlueBust = Range("Bodies", "BlueTwinBustKg", 2.5f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
             PlayerHeight = Range("Bodies", "PlayerHeight", 1.75f, 1.3f, 2.2f, "Your height in metres (the comparison reference).");
             PlayerMass = Range("Bodies", "PlayerMass", 75f, 35f, 160f, "Your weight in kg.");
 
@@ -101,6 +108,9 @@ namespace RealityCheck
             host.AddComponent<Glow>();
             host.AddComponent<JumpWatch>();
             host.AddComponent<Mushroom>();
+            host.AddComponent<BodyProbe>();   // debug (off by default): F8 writes her measured proportions to the log
+            host.AddComponent<LevelReport>();
+            host.AddComponent<HoloScale>();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }
@@ -110,9 +120,10 @@ namespace RealityCheck
 
         internal static (float height, float mass, string name) BodyOf(CharacterType c) => c switch
         {
-            CharacterType.RedTwin => (RedHeight.Value, RedMass.Value, "Solana"),
-            CharacterType.BlueTwin => (BlueHeight.Value, BlueMass.Value, "Selena"),
-            _ => (AkipoHeight.Value, AkipoMass.Value, "Akipo"),
+            // her body plus what she wears now (outfit, skirt, shoes)
+            CharacterType.RedTwin => (RedHeight.Value, RedMass.Value + Clothes.Kg(c), "Solana"),
+            CharacterType.BlueTwin => (BlueHeight.Value, BlueMass.Value + Clothes.Kg(c), "Selena"),
+            _ => (AkipoHeight.Value, AkipoMass.Value + Clothes.Kg(c), "Akipo"),
         };
 
         internal static float BustOf(string name) =>

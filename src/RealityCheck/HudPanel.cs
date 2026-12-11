@@ -103,7 +103,7 @@ namespace RealityCheck
         /// <summary>Show a message in the popup next (like a milestone), e.g. a reply to her dialogue.</summary>
         internal static void Announce(string message)
         {
-            milestone = message;
+            reply = message;   // kept apart: a new level's reset must not swallow a reply to her level-start line
             if (band != null && band.activeSelf) band.SetActive(false);   // replaces a fun fact on screen right away
         }
 
@@ -205,6 +205,7 @@ namespace RealityCheck
         private static readonly Dictionary<string, double> tallest = new Dictionary<string, double>();
         private static int milestoneScene = -1;
         private static string milestone;   // waiting to be shown (only the newest counts)
+        private static string reply;       // a fact answering her line: always shown, first
 
         private static void CheckMilestone(string name, double baseH, double baseKg, double h)
         {
@@ -479,10 +480,18 @@ namespace RealityCheck
                 return;
             }
             float now = Time.unscaledTime;
-            if (!Plugin.HudInfo.Value) milestone = null;   // growth milestones, replies to her dialogue, stare ranks
+            DialogueFacts.Retry();
+            if (!Plugin.HudInfo.Value) milestone = reply = null;   // growth milestones, replies to her dialogue, stare ranks
+            if (reply != null && band.activeSelf) band.SetActive(false);   // her line just appeared: its fact replaces what is on screen
             if (!band.activeSelf)
             {
-                if (milestone != null)
+                if (reply != null)
+                {
+                    // the fact answering her line comes right away, even while she talks
+                    tickerText.text = reply;
+                    reply = null;
+                }
+                else if (milestone != null)
                 {
                     // A growth milestone goes first, without waiting for the tip interval.
                     tickerText.text = milestone;
@@ -516,9 +525,27 @@ namespace RealityCheck
         internal static string Tnt(double tons) => Fmt.Tnt(tons);
 
         /// <summary>Shadow, footprint, weather, everyday body things – each only once it is worth saying.</summary>
+        /// <summary>
+        /// Goosebumps: below ~15 °C (the air around her middle) her skin rises in bumps ~0.7 mm high, ~1.5 mm apart
+        /// at natural size. Returns false when it is warm enough.
+        /// </summary>
+        internal static bool Goosebumps(SizeStats s, out double high, out double apart, out double airC)
+        {
+            airC = FeelPanel.AirC - 0.0065 * 0.5 * s.Height;   // the air around her middle
+            high = 0.0007 * s.K; apart = 0.0015 * s.K;
+            return airC < 15;
+        }
+
+        internal static string GoosebumpLike(double high) =>
+            high < 0.005 ? "like fine sandpaper" : high < 0.03 ? "like a gravel path" : high < 0.15 ? "like cobblestones"
+            : high < 0.6 ? "like a field of boulders" : high < 3 ? "like a field of haystacks" : high < 20 ? "rolling hills"
+            : high < 100 ? "a land of round hills" : "a range of rounded mountains";
+
         private static void EverydayFacts(List<string> t, SizeStats s, WeightUnits u)
         {
             double k = s.K, h = s.Height;
+            if (Goosebumps(s, out double gbH, out double gbGap, out _) && gbH >= 0.01)
+                t.Add($"She has goosebumps in the cold – each bump {Fmt.Length(gbH, u)} high, {Fmt.Length(gbGap, u)} apart: her arm is {GoosebumpLike(gbH)}.");
 
             // Shadow from the in-game clock: sun up 06–18, highest (60°) at noon.
             double hour = Climate.Hour();

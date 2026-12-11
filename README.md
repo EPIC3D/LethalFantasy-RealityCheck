@@ -44,6 +44,13 @@ the game's settings for every installed BepInEx plugin.
   own staring lines, and your gaze speeds up her growth: her passive growth
   rises the longer the stare lasts (scaled by your rank), and every full
   minute, rank or achievement gives her a shrine-blessing-sized burst.
+- **Holographic measuring tape** (optional, key H): a see-through tape beside
+  her with her height, the well-known heights she has reached and her own body
+  levels (shoulders, bust, waist, hips, knee, ankle); a ring around her foot
+  with sole area, pressure and weight; your distance to her. Zoom onto a part
+  of her (down to her toes) to read its numbers.
+- **Level report:** when a mission ends (complete or death), a short summary of
+  how big she grew, her steps, stomps and quakes, and how far you walked.
 - **Achievements:** Stiff Neck, Aching Feet, Everything Hurts, Worth It?,
   Too Hot to Handle, and one for each giantess after ten minutes of staring –
   a blue banner top right, with a sound.
@@ -126,14 +133,16 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
     facts (`ShowTips`) and other popups (`ShowInfoPopups`), their position and
     interval; the staring meter (`StaringMeter`, `StareZoomStrength`,
     `StareDialogue`, `StareGrowth`) and the reset switches
-    (`ResetAchievements`, `ResetStaringStats`)
+    (`ResetAchievements`, `ResetStaringStats`); the measuring tape (`HoloTape`,
+    `HoloTapeKey`) and the level report (`LevelReport`)
   - `[PausePanel] Show`
   - `[Feel]` – the bottom-left panel; `OnlyOnChange`, `BodyTimeScale` (how fast you heat up or
     chill), `AirTemperatureOffset`, `BaseBreeze` (0 = still air), her heat
     (`HerHeatEffects`, `HerHeatModel`), her sweat (`HerSweat`,
     `BigSweatDrops`), `ColdShiver`
   - `[Bodies]` – the natural height and weight of each character and of you
-    (Akipo 1.62 m / 54 kg, Red 1.72 m / 66 kg, Blue 1.70 m / 64 kg – assumptions)
+    (Akipo 1.62 m / 55 kg, Red 1.72 m / 68 kg, Blue 1.70 m / 66 kg – assumptions,
+    bust included; clothes and shoes are added on top)
 - `com.epicopy.lfmodmenu.cfg` – tab title, hidden plugins, the `Plugins:` line
 
 ## Building from source
@@ -168,6 +177,9 @@ src/RealityCheck/HudPanel.cs    Bottom-right panel and fun-fact popup
 src/RealityCheck/FeelPanel.cs   Bottom-left: how you feel
 src/RealityCheck/Climate.cs     Air temperature per map, time and environment
 src/RealityCheck/Wind.cs        Wind from her movement and breath, her warmth
+src/RealityCheck/HoloScale.cs   Holographic measuring tape
+src/RealityCheck/LevelReport.cs Mission report
+src/RealityCheck/Clothes.cs     Weight of her outfit and shoes
 src/RealityCheck/HudPatch.cs    Weight on the size bar
 src/RealityCheck/Ui.cs          Panels, tooltips (HoverTip.cs), game hooks
 src/LFModMenu/                  MODS settings tab and the Plugins: line

@@ -81,9 +81,9 @@ namespace RealityCheck
             s.LiftRealKg = BaseLiftKg * k2;      // muscle force ∝ cross-section
             s.LiftFantasyKg = BaseLiftKg * k3;   // "everything scales" fantasy
 
-            // Walking speed from the Froude number (Fr ≈ 0.25, leg ≈ 0.53 h): v ∝ √k.
-            s.WalkSpeedReal = Math.Sqrt(0.25 * G * 0.53 * height);
-            double baseWalk = Math.Sqrt(0.25 * G * 0.53 * baseHeight);
+            // Walking speed from the Froude number (Fr ≈ 0.25, leg ≈ 0.565 h): v ∝ √k.
+            s.WalkSpeedReal = Math.Sqrt(0.25 * G * 0.565 * height);
+            double baseWalk = Math.Sqrt(0.25 * G * 0.565 * baseHeight);
             s.WalkSpeedFantasy = baseWalk * k;
             s.SlowMotion = Math.Sqrt(k);         // pendulum time ∝ √length
 
@@ -162,7 +162,7 @@ namespace RealityCheck
         public (double depth, int layer) SinkDepth() => SinkDepth(GroundPressurePa, FootWidth);
 
         public double AnkleHeight => 0.039 * Height;
-        public double KneeHeight => 0.285 * Height;
+        public double KneeHeight => 0.335 * Height;   // (measured on the game's models, 2026-12-03)
 
         /// <summary>Height (k) at which a quantity that grows linearly with k reaches a limit.</summary>
         public double HeightWhere(double valueAtK1, double limit) => BaseHeight * limit / valueAtK1;
