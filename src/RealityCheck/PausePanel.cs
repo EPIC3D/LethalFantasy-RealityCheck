@@ -586,6 +586,28 @@ namespace RealityCheck
             Note(sb, $"with its roots; the crown above the gum is {Fmt.Length(0.007 * s.K, u)} tall");
             double chew = 1e-4 * s.K * s.K;   // its chewing surface: ~1 cm × 1 cm at natural size
             Note(sb, $"the top of its crown (where it chews): {Fmt.Area(chew, u)}, as big as {Fmt.LikeArea(chew)}");
+            // Her belly button: ~1.5 cm across, ~1 cm deep (a rounded dip, ~1 mL), at about 0.6 of her height.
+            double navelW = 0.015 * s.K, navelD = 0.01 * s.K;
+            double navelV = 0.5 * System.Math.PI * (navelW / 2) * (navelW / 2) * navelD;
+            Line(sb, "Belly button", $"{Fmt.Length(navelW, u)} across, {Fmt.Length(navelD, u)} deep " + Ex(Fmt.LikeLength(navelW)));
+            Note(sb, $"it holds {Fmt.Volume(navelV, u)} of water, like {Fmt.LikeVolume(navelV)}");
+            Note(sb, $"{Fmt.Length(0.6 * s.Height, u)} above the ground");
+            // Her pupil: ~4 mm across in daylight, up to ~8 mm in the dark.
+            double pupil = 0.004 * s.K, pupilArea = System.Math.PI * pupil * pupil / 4;
+            Line(sb, "Pupil", $"{Fmt.Length(pupil, u)} across " + Ex(Fmt.LikeLength(pupil)) +
+                $" <color={Dim}>{Fmt.Area(pupilArea, u)} ~{Fmt.LikeArea(pupilArea)}; twice as wide in the dark</color>");
+            // Her tongue: ~10 cm long, ~5 cm wide; its upper surface ~40 cm².
+            double tongueL = 0.10 * s.K, tongueA = 0.004 * s.K * s.K;
+            Line(sb, "Tongue", $"{Fmt.Length(tongueL, u)} long " + Ex(Fmt.LikeLength(tongueL)) +
+                $" <color={Dim}>surface {Fmt.Area(tongueA, u)} ~{Fmt.LikeArea(tongueA)}</color>");
+            // Her heart: fist-sized, ~12 cm long, ~250 g; each beat pushes ~70 mL of blood.
+            double heartL = 0.12 * s.K, heartKg = 0.25 * s.K * s.K * s.K, beat = 7e-5 * s.K * s.K * s.K;
+            Line(sb, "Heart", $"{Fmt.Length(heartL, u)} long, {Fmt.Mass(heartKg, u)} " + Ex(Fmt.LikeMass(heartKg)));
+            Note(sb, $"each beat pushes {Fmt.Volume(beat, u)} of blood, like {Fmt.LikeVolume(beat)}");
+            // Her earlobe: ~1.8 cm tall, ~1.5 cm wide, ~0.5 cm thick, about 1 g.
+            double lobeH = 0.018 * s.K, lobeW = 0.015 * s.K, lobeKg = 0.001 * s.K * s.K * s.K;
+            Line(sb, "Earlobe", $"{Fmt.Length(lobeH, u)} tall, {Fmt.Length(lobeW, u)} wide " + Ex(Fmt.LikeLength(lobeH)) +
+                $" <color={Dim}>{Fmt.Mass(lobeKg, u)} ~{Fmt.LikeMass(lobeKg)}</color>");
             // Her pinky nail: ~8 × 7 mm, ~0.4 mm thick.
             double nailArea = 0.008 * 0.007 * s.K * s.K, nailThick = 0.0004 * s.K;
             Line(sb, "Pinky nail", $"{Fmt.Area(nailArea, u)} " + Ex(Fmt.LikeArea(nailArea)) + $" <color={Dim}>{Fmt.Length(nailThick, u)} thick</color>");
@@ -674,6 +696,9 @@ namespace RealityCheck
             // A person drinks ~2.5 L a day: her water would serve a whole settlement.
             Line(sb, "Quenches", RF($"{Fmt.Num(wr / 0.0025)} people", Settlement(wr / 0.0025), $"{Fmt.Num(wf / 0.0025)} people", Settlement(wf / 0.0025)));
             Line(sb, "In one go", $"{Fmt.Volume(s.DrinkM3, u)} <color={Dim}>~{Fmt.Lake(s.DrinkM3)}</color>");
+            // An empty stomach holds ~0.05 L; stretched to its limit about 4 L.
+            double stomachMax = 0.004 * s.K * s.K * s.K;
+            Note(sb, $"her stomach, stretched to its limit: {Fmt.Volume(stomachMax, u)} ~{Fmt.Lake(stomachMax)}");
             // Alcohol (Widmark): grams = BAC(‰) × body mass × 0.55 (women). Beer: 0.5 L at 5% ≈ 20 g.
             double BeerM3(double permille) => permille * s.Mass * 0.55 / 20 * 0.0005;
             // All alcoholic drinks the world drinks in a year: ~35 billion L of pure alcohol (~28 000 kt).
@@ -766,6 +791,16 @@ namespace RealityCheck
             double hairKg = 1300 * Math.PI * hairD * hairD / 4 * hairL;
             double holdsKg = 0.1 * k * k;
             Line(sb, "One hair", $"{HairLike(hairD)} <color={Dim}>{Fmt.Length(hairD, u)} thick, {Fmt.Length(hairL, u)} long, {Fmt.Mass(hairKg, u)}</color>");
+            // All her hair (back-length, ~100 000 hairs of ~60 cm) laid end to end, and its weight.
+            double allHairL = 100_000 * hairL, allHairKg = 100_000 * hairKg;
+            Note(sb, $"all her hair end to end: {Fmt.Length(allHairL, u)} ({Fmt.LikeLength(allHairL)}), {Fmt.Mass(allHairKg, u)} ~{Fmt.LikeMass(allHairKg)}");
+            // Long enough to wrap things: the Moon's equator is 10 921 km, the Earth's 40 075 km.
+            const double MoonRound = 10_921_000, EarthRound = 40_075_000, ToMoon = 384_400_000;
+            string wrap = allHairL >= 2 * ToMoon ? $"it would reach the Moon and back, or wrap the Earth {Fmt.Num(System.Math.Floor(allHairL / EarthRound))} times"
+                : allHairL >= EarthRound ? $"it would wrap the Earth {Fmt.Num(System.Math.Floor(allHairL / EarthRound))} times and the Moon {Fmt.Num(System.Math.Floor(allHairL / MoonRound))} times"
+                : allHairL >= MoonRound ? $"it would wrap the Moon {Fmt.Num(System.Math.Floor(allHairL / MoonRound))} times"
+                : null;
+            if (wrap != null) Note(sb, wrap);
             Line(sb, "It holds", $"{Fmt.Mass(holdsKg, u)} " + Ex(Fmt.LikeMass(holdsKg)) +
                 (holdsKg >= Plugin.YouMass ? Ex("climbable", Good) : Ex("snaps under you", Warn)));
             // Her lips: ~10 cm² at natural size, ~1.5 cm thick, very soft (~20 kPa, softer than skin).

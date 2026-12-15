@@ -16,7 +16,7 @@ namespace RealityCheck
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.5.0";
+        public const string Version = "0.5.1";
 
         internal static ManualLogSource Log;
 

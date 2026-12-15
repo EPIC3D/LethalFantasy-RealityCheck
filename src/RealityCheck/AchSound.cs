@@ -12,13 +12,20 @@ namespace RealityCheck
         private static AudioClip clip;
         private static AudioSource source;
         private static float nextScan;
+        private static int scanScene = -1, scansLeft;
 
-        /// <summary>Look for the trap's explosion clip (every 10 s until found).</summary>
+        /// <summary>Look for the trap's explosion clip: a few times after each map loads (never in the lobby,
+        /// which has no traps). Resources.FindObjectsOfTypeAll walks every loaded object, so it must not repeat
+        /// on a timer forever – that caused a periodic hitch.</summary>
         internal static void Scan()
         {
             if (clip != null) return;
-            if (Time.unscaledTime < nextScan) return;
-            nextScan = Time.unscaledTime + 10f;   // traps appear with the map: look again now and then
+            if (SetupManager.Instance != null && SetupManager.Instance.isLobby) return;
+            int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (sc != scanScene) { scanScene = sc; scansLeft = 3; nextScan = Time.unscaledTime + 2f; }
+            if (scansLeft <= 0 || Time.unscaledTime < nextScan) return;
+            scansLeft--;
+            nextScan = Time.unscaledTime + 8f;   // traps spawn shortly after the map: 2 s, 10 s, 18 s after load
             try
             {
                 foreach (var trap in Resources.FindObjectsOfTypeAll<TrapExplosiveEnemy>())
