@@ -281,12 +281,16 @@ namespace RealityCheck
         private static readonly int[] errors = new int[3];
         private const int MaxErrors = 5;
 
+        private static GameUI cur;
+        private static readonly Action hudTick = () => HudPanel.Tick(cur), feelTick = () => FeelPanel.Tick(cur), sweatTick = EnvInfo.SampleSweat;
+
         [HarmonyPostfix]
         private static void Postfix(GameUI __instance)
         {
-            Run(0, "HUD panel", () => HudPanel.Tick(__instance));
-            Run(1, "Feel panel", () => FeelPanel.Tick(__instance));
-            Run(2, "Sweat sampling", EnvInfo.SampleSweat);
+            cur = __instance;   // cached delegates: no closure allocations per frame
+            Run(0, "HUD panel", hudTick);
+            Run(1, "Feel panel", feelTick);
+            Run(2, "Sweat sampling", sweatTick);
         }
 
         private static void Run(int i, string name, Action a)

@@ -93,7 +93,7 @@ namespace RealityCheck
                 var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
                 for (int y = 0; y < 64; y++)
                     for (int x = 0; x < 64; x++)
-                        tex.SetPixel(x, y, Color.HSVToRGB(((x + y) / 128f) % 1f, 0.8f, 1f));   // diagonal bands
+                        tex.SetPixel(x, y, Color.HSVToRGB(((x + y) / 64f) % 1f, 0.8f, 1f));   // diagonal bands, one full hue cycle per tile so the repeat has no seams
                 tex.Apply();
                 rainbow.texture = tex;
             }

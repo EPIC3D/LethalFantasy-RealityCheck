@@ -267,6 +267,8 @@ namespace RealityCheck
         // amount of water, so there are no tiny percentages and no huge multipliers.
         private static readonly (double m3, string en)[] Volumes =
         {
+            (5e-8, "a drop of water"),
+            (2e-6, "a thimble"),
             (5e-6, "a teaspoon"),
             (1.5e-5, "a tablespoon"),
             (3e-5, "an espresso"),

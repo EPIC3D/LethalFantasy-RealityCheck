@@ -11,6 +11,7 @@ namespace RealityCheck
         private static readonly List<(Transform t, double wm2)> spots = new List<(Transform, double)>();
         private static float nextScan;
         private static int scene = -1;
+        private static int sceneScans;
 
         /// <summary>For the public API: each warm place and its felt heat at 1 m (W/m²).</summary>
         internal static IEnumerable<(Vector3, float)> Spots()
@@ -51,9 +52,15 @@ namespace RealityCheck
         public static double Radiant(Vector3 you)
         {
             int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (sc != scene || Time.time > nextScan)
+            // Whole-scene searches: on a scene change, then a few times while the level settles (crafters spawn
+            // late), then only when a kept spot is gone. A fixed 10 s timer caused a periodic hitch.
+            bool lost = false;
+            foreach (var (t, _) in spots) if (t == null) { lost = true; break; }
+            if (sc != scene) { scene = sc; sceneScans = 4; nextScan = 0; }
+            if (lost || (sceneScans > 0 && Time.time > nextScan))
             {
-                scene = sc; nextScan = Time.time + 10;
+                if (sceneScans > 0) sceneScans--;
+                nextScan = Time.time + 5;
                 bool newScene = sc != lastForgeScene;
                 spots.Clear();
                 var crafters = UnityEngine.Object.FindObjectsOfType<ArtifactCrafter>();

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 – More body sizes, smoother lobby
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.
+
+- New body sizes on the SIZE page: belly button (across, depth, how much water it
+  holds), earlobe, pupil, tongue, heart (size and the blood of one beat).
+- SKIN page: all her hair end to end, its weight, and how many times it would
+  wrap the Moon or the Earth.
+- FOOD page: her stomach stretched to its limit.
+- Smaller volume examples: a drop of water, a thimble.
+- The mushroom's rainbow flows smoothly (no more square seams).
+- Smoother lobby and levels: whole-scene searches (trap sound, forge and
+  cauldron warmth) no longer repeat on a timer; no per-frame allocations in the
+  HUD hook.
+
 ## 0.5.0 – Holographic measuring tape, level report, measured bodies
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.
