@@ -119,7 +119,7 @@ contains two DLLs:
 
 ## Installation
 
-1. Install **BepInEx 5 (x64)** into the LethalFantasy folder and start the game once.
+1. Install **[BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64, 5.4.x)** into the LethalFantasy folder and start the game once.
 2. Unzip the package into the LethalFantasy folder.
 3. Start the game. Settings: *Settings → MODS*.
 
