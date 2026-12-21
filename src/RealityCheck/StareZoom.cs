@@ -19,7 +19,7 @@ namespace RealityCheck
         {
             try
             {
-                bool calm = !PauseMenu.IsPaused && PlayerDriver.LocalPlayer != null && !Ui.CraftingOpen();
+                bool calm = !PauseMenu.IsPaused && PlayerDriver.LocalPlayer != null && !Ui.CraftingOpen() && !Ui.Typing();
                 // A toggle: one press of Q or the wheel button starts staring (zoom in), the next one stops it.
                 if (!Plugin.StareOn.Value || PlayerDriver.LocalPlayer == null) on = false;
                 else if (calm && (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(2))) on = !on;

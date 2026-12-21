@@ -26,7 +26,7 @@ namespace RealityCheck
         {
             try
             {
-                if (Plugin.HoloKey.Value != KeyCode.None && Input.GetKeyDown(Plugin.HoloKey.Value) && !Ui.CraftingOpen())
+                if (Plugin.HoloKey.Value != KeyCode.None && Input.GetKeyDown(Plugin.HoloKey.Value) && !Ui.CraftingOpen() && !Ui.Typing())
                     Plugin.HoloScaleOn.Value = !Plugin.HoloScaleOn.Value;
                 var cam = Camera.main;
                 bool paused = PauseMenu.Instance != null && PauseMenu.Instance.parentGameObject != null && PauseMenu.Instance.parentGameObject.activeSelf;
@@ -110,8 +110,11 @@ namespace RealityCheck
             float t = Time.unscaledTime;
             // her size in world units and in metres
             Vector3 feet = g.transform.position;
-            float hu = Mathf.Max(0.01f, (g.headTransform.position.y - feet.y) / 0.93f);
             double hm = Plugin.HeightOf(g);
+            var bodyH = Plugin.BodyOf(Plugin.CharacterOf(g)).height;
+            double hShoe = hm * (1 + Footwear.LiftM(g) / bodyH);   // standing in her shoes: the tape; body sizes stay bare (hm)
+            string shoeNote = Footwear.LiftNote(g);
+            float hu = (float)System.Math.Max(0.01, hShoe / System.Math.Max(1e-6, Plugin.MetresPerUnit()));   // her standing height in units
             Show(true);
             Vector3 right = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
             Vector3 toCam = Vector3.ProjectOnPlane(cam.transform.position - feet, Vector3.up).normalized;
@@ -121,7 +124,7 @@ namespace RealityCheck
             float flat = Vector3.ProjectOnPlane(cam.transform.position - feet, Vector3.up).magnitude;
             if (flat < 0.45f * hu) b = feet;
             else b = feet + right * (0.26f * hu) + toCam * (0.1f * hu);
-            double mpu = hm / hu;
+            double mpu = System.Math.Max(1e-6, Plugin.MetresPerUnit());   // fixed: her head moves when she crouches
             Vector3 top = b + Vector3.up * hu;
             float dist = Vector3.Distance(cam.transform.position, Vector3.Lerp(b, top, 0.5f));
             float w = Mathf.Clamp(dist * 0.0025f, 0.002f * hu, 0.012f * hu);
@@ -142,8 +145,8 @@ namespace RealityCheck
 
             // metre ticks: a round step with about 10 of them, a long tick every 5
             // round steps in the units you chose (Imperial: whole feet / miles; Metric and Both: metres)
-            double step = Plugin.Units.Value == WeightUnits.Imperial ? NiceStep(hm / 0.3048 / 10) * 0.3048 : NiceStep(hm / 10);
-            int n = Mathf.Min(60, (int)(hm / step));
+            double step = Plugin.Units.Value == WeightUnits.Imperial ? NiceStep(hShoe / 0.3048 / 10) * 0.3048 : NiceStep(hShoe / 10);
+            int n = Mathf.Min(60, (int)(hShoe / step));
             ticks.positionCount = (n + 1) * 3;
             ticks.startWidth = ticks.endWidth = w * 0.6f;
             ticks.startColor = ticks.endColor = cDim;
@@ -175,8 +178,8 @@ namespace RealityCheck
             for (int i = hs.Length - 1; i >= 0 && marks.Count < MaxLabels - 1; i--)
             {
                 double m = hs[i].m;
-                if (m > hm * 0.97 || m < hm * 0.02) continue;
-                float f = (float)(m / hm);
+                if (m > hShoe * 0.97 || m < hShoe * 0.02) continue;
+                float f = (float)(m / hShoe);
                 bool crowded = false;
                 foreach (var x in used) if (Mathf.Abs(x - f) < minGap) { crowded = true; break; }
                 if (crowded) continue;
@@ -185,7 +188,7 @@ namespace RealityCheck
             }
             float size = Mathf.Max(dist * 0.022f, 0.02f * hu);
             int li = 0;
-            Place(Label(li++), top, right, w, size * 1.25f, $"<b>{HudPanel.Colored(who)}</b>  {Fmt.Length(hm, u)}", c, cam);
+            Place(Label(li++), top, right, w, size * 1.25f, $"<b>{HudPanel.Colored(who)}</b>  {Fmt.Length(hShoe, u)}" + (shoeNote != null ? $" <size=70%><alpha=#AA>{shoeNote}" : ""), c, cam);
             float off = Mathf.Min(size * 9f, 0.16f * hu);
             leaders.startWidth = leaders.endWidth = w * 0.4f;
             leaders.startColor = leaders.endColor = new Color(c.r, c.g, c.b, c.a * 0.5f);
@@ -199,7 +202,7 @@ namespace RealityCheck
             }
             li = BodyMarks(g, b, right, hu, mpu, size, w, cam, u, li, flick);
             var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-            var st = Footwear.Apply(SizeStats.Compute(body.height, body.mass, hm), g);
+            var st = Footwear.Apply(SizeStats.Compute(body.height, body.mass, hm, body.footL, body.footW), g);
             li = FootRing(g, st, mpu, hu, size, w, c, cam, u, li);
             li = GroundLine(g, feet, mpu, hu, w, c, cam, u, li);
             li = PartReadout(g, st, who, mpu, hu, size, w, cPart, cam, u, li);
@@ -217,27 +220,62 @@ namespace RealityCheck
             if (g != anFor || anCache == null) { anFor = g; anCache = g.GetComponentInChildren<Animator>(); }
             return anCache;
         }
-        private string distText = ""; private float distAt = -1f;
-        private string DistText(double m, WeightUnits u)
+        private readonly string[] distText = { "", "", "" }; private readonly float[] distAt = { -1f, -1f, -1f };
+        private string DistText(int slot, double m, string what, WeightUnits u)
         {
             // the number changes calmly: four times a second, not every frame
-            if (Time.unscaledTime - distAt >= 0.25f) { distAt = Time.unscaledTime; if (m >= 90 && m < 1000) m = System.Math.Round(m); distText = $"{Fmt.Length(m, u)} <alpha=#AA>to her"; }
-            return distText;
+            if (Time.unscaledTime - distAt[slot] >= 0.25f)
+            {
+                distAt[slot] = Time.unscaledTime;
+                if (m >= 90 && m < 1000) m = System.Math.Round(m);
+                distText[slot] = $"{Fmt.Length(m, u)} <alpha=#AA>{what}";
+            }
+            return distText[slot];
         }
 
-        // --- a straight line on the ground from you to her, with the distance between you ---
+        // --- your distance to her: to her nearest foot; when she is big, to each of her feet on its own ---
+        private const double BothFeetFromM = 200;   // from this height her feet are far enough apart to tell
         private int GroundLine(Giantess g, Vector3 feet, double mpu, float hu, float w, Color c, Camera cam, WeightUnits u, int li)
         {
-            var pl = PlayerDriver.LocalPlayer;
-            if (pl == null) { gline.positionCount = 0; return li; }
-            Vector3 a = pl.transform.position + Vector3.up * 0.003f * hu;
-            Vector3 z = feet + Vector3.up * 0.003f * hu;
-            float d = Vector3.ProjectOnPlane(z - a, Vector3.up).magnitude;
             gline.positionCount = 0;   // only the distance, no line
-            Vector3 mid = Vector3.Lerp(a, z, 0.5f);
-            float sz = Mathf.Max(Vector3.Distance(cam.transform.position, mid) * 0.022f, 0.01f * hu);
+            var pl = PlayerDriver.LocalPlayer;
+            if (pl == null) return li;
+            Vector3 a = pl.transform.position;
+            var an = AnimOf(g);
+            // each foot: the nearer of its foot and toe bones, less half a foot's width (the bone runs down its middle)
+            (float d, Vector3 at) Foot(HumanBodyBones f, HumanBodyBones toe)
+            {
+                float best = float.MaxValue; Vector3 at = feet;
+                for (int q = 0; q < 2; q++)
+                {
+                    var t = an != null && an.isHuman ? an.GetBoneTransform(q == 0 ? f : toe) : null;
+                    if (t == null) continue;
+                    float dd = Vector3.ProjectOnPlane(t.position - a, Vector3.up).magnitude;
+                    if (dd < best) { best = dd; at = t.position; }
+                }
+                if (best == float.MaxValue) best = Vector3.ProjectOnPlane(feet - a, Vector3.up).magnitude;
+                return (Mathf.Max(0f, best - 0.03f * hu), at);
+            }
+            var left = Foot(HumanBodyBones.LeftFoot, HumanBodyBones.LeftToes);
+            var right = Foot(HumanBodyBones.RightFoot, HumanBodyBones.RightToes);
             Vector3 side = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
-            Place(Label(li++), mid + Vector3.up * sz, side, w, sz, DistText(d * mpu, u), c, cam);
+            if (Plugin.HeightOf(g) >= BothFeetFromM)
+            {
+                // above each foot, its own distance
+                for (int q = 0; q < 2; q++)
+                {
+                    var ft = q == 0 ? left : right; int slot = q + 1; string name = q == 0 ? "to her left foot" : "to her right foot";
+                    Vector3 p = new Vector3(ft.at.x, feet.y, ft.at.z);
+                    float sz = Mathf.Max(Vector3.Distance(cam.transform.position, p) * 0.022f, 0.01f * hu);
+                    Place(Label(li++), p + Vector3.up * (0.06f * hu + sz), side, w, sz, DistText(slot, ft.d * mpu, name, u), c, cam);
+                }
+                return li;
+            }
+            var near = left.d <= right.d ? left : right;
+            Vector3 z = new Vector3(near.at.x, feet.y, near.at.z);
+            Vector3 mid = Vector3.Lerp(a, z, 0.5f);
+            float s1 = Mathf.Max(Vector3.Distance(cam.transform.position, mid) * 0.022f, 0.01f * hu);
+            Place(Label(li++), mid + Vector3.up * s1, side, w, s1, DistText(0, near.d * mpu, "to her", u), c, cam);
             return li;
         }
         private int BodyMarks(Giantess g, Vector3 b, Vector3 right, float hu, double mpu, float size, float w, Camera cam, WeightUnits u, int li, float flick)
@@ -394,7 +432,7 @@ namespace RealityCheck
         private static string Cap(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
         /// <summary>1, 2 or 5 × a power of ten.</summary>
-        private static double NiceStep(double raw)
+        internal static double NiceStep(double raw)
         {
             if (raw <= 0) return 1;
             double p = System.Math.Pow(10, System.Math.Floor(System.Math.Log10(raw)));

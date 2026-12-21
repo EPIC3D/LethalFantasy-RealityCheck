@@ -379,7 +379,7 @@ namespace RealityCheck
             ("Foot", 0.152, 0.0129),
         };
 
-        public double PartLength(int i) => Parts[i].length * Height;
+        public double PartLength(int i) => (Parts[i].en == "Foot" ? FootRatio : Parts[i].length) * Height;   // her foot: measured on her model
         public double PartMass(int i) => Parts[i].mass * Mass;
     }
 }

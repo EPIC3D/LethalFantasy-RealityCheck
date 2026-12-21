@@ -160,15 +160,32 @@ namespace LFModMenu
             var go = UnityEngine.Object.Instantiate(prefab, content);
             go.SetActive(true);
             go.transform.SetAsLastSibling();
+            rows?.Add((go, curSearch));
             // Tooltips read localization keys – we have none, so drop the (i) icon.
             foreach (var hover in go.GetComponentsInChildren<SimpleHoverRenderer>(true))
                 UnityEngine.Object.Destroy(hover.gameObject);
             return go;
         }
 
+        // Every mod is a fold: its name is a button that opens or closes its settings. Closed by default,
+        // so many mods fit on one screen; the open ones are remembered (LF Mod Menu "OpenMods").
+        // A search box on top shows only the matching settings of every mod while it has text.
+        private sealed class Mod
+        {
+            public GameObject header; public string guid, name; public int count; public bool open;
+            public readonly List<(GameObject go, string search)> rows = new List<(GameObject, string)>();
+        }
+        private readonly List<Mod> mods = new List<Mod>();
+        private List<(GameObject go, string search)> rows;
+        private string curSearch;   // what the next row is found by (null: a sub-heading)
+        private string query = "";
+        private HashSet<string> openSet;
+
         public void BuildAll()
         {
             int shown = 0;
+            openSet = new HashSet<string>(Plugin.OpenMods.Value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+            try { SearchBox(); } catch (Exception ex) { Plugin.Log.LogWarning("MODS search box: " + ex.Message); }
             foreach (var info in Plugin.VisiblePlugins())
             {
                 var entries = info.Instance.Config
@@ -179,19 +196,124 @@ namespace LFModMenu
                     .GroupBy(e => e.Definition.Section)
                     .ToList();
                 if (entries.Count == 0) continue;
-                // The mod's name once; its sections as smaller sub-headings (only if it has several).
-                Header(info.Metadata.Name.ToUpperInvariant());
+                var m = new Mod { guid = info.Metadata.GUID, name = info.Metadata.Name.ToUpperInvariant() };
+                m.open = openSet.Contains(m.guid);
+                m.header = Header("");
+                // a long mod name stays on one line: it shrinks instead of wrapping over its neighbours
+                if (m.header != null)
+                    foreach (var t in m.header.GetComponentsInChildren<TMP_Text>(true))
+                    {
+                        float max = t.enableAutoSizing ? t.fontSizeMax : t.fontSize;
+                        t.enableWordWrapping = false;
+                        t.enableAutoSizing = true;
+                        t.fontSizeMax = max * 0.8f;
+                        t.fontSizeMin = Mathf.Min(18f, max * 0.4f);
+                        t.overflowMode = TextOverflowModes.Ellipsis;
+                    }
+                rows = m.rows;
+                // The mod's sections as smaller sub-headings (only if it has several).
                 foreach (var section in entries)
                 {
+                    curSearch = null;
                     if (entries.Count > 1) Header(ModsTab.Pretty(section.Key), 0.6f);
                     foreach (var e in section)
                     {
-                        try { Row(e); shown++; }
+                        curSearch = (ModsTab.Pretty(e.Definition.Key) + " " + ModsTab.Pretty(section.Key) + " " + e.Description?.Description).ToUpperInvariant();
+                        try { Row(e); shown++; m.count++; }
                         catch (Exception ex) { Plugin.Log.LogWarning($"MODS row {e.Definition.Key}: {ex.Message}"); }
                     }
                 }
+                rows = null; curSearch = null;
+                mods.Add(m);
+                if (m.header != null)
+                {
+                    var btn = m.header.AddComponent<Button>();
+                    var img = m.header.GetComponent<Graphic>() ?? m.header.GetComponentInChildren<Graphic>(true);
+                    if (img != null) { img.raycastTarget = true; btn.targetGraphic = img; }
+                    var mm = m;
+                    btn.onClick.AddListener(() =>
+                    {
+                        if (query.Length > 0) return;   // while searching the folds stay as the search shows them
+                        mm.open = !mm.open;
+                        if (mm.open) openSet.Add(mm.guid); else openSet.Remove(mm.guid);
+                        Plugin.OpenMods.Value = string.Join(",", openSet);
+                        Apply();
+                    });
+                }
             }
+            Apply();
             if (shown == 0) Header("NO MOD SETTINGS");
+        }
+
+        private void Apply()
+        {
+            string q = query.Trim().ToUpperInvariant();
+            foreach (var m in mods)
+            {
+                if (q.Length == 0)
+                {
+                    foreach (var (go, _) in m.rows) if (go != null) go.SetActive(m.open);
+                    if (m.header != null) { m.header.SetActive(true); ModsTab.SetLabel(m.header, (m.open ? "- " : "+ ") + m.name + (m.open ? "" : $"  ({m.count})")); }
+                    continue;
+                }
+                bool modHit = m.name.Contains(q);
+                int hits = 0;
+                foreach (var (go, search) in m.rows)
+                {
+                    if (go == null) continue;
+                    bool show = search != null && (modHit || search.Contains(q));   // sub-headings hide while searching
+                    go.SetActive(show);
+                    if (show) hits++;
+                }
+                if (m.header != null) { m.header.SetActive(hits > 0); ModsTab.SetLabel(m.header, $"{m.name}  ({hits})"); }
+            }
+            if (content is RectTransform crt) LayoutRebuilder.ForceRebuildLayoutImmediate(crt);
+        }
+
+        /// <summary>A text box at the top of the tab, in the game's font: typing filters every mod's settings.</summary>
+        private void SearchBox()
+        {
+            TMP_Text fontSrc = s.headerPrefab != null ? s.headerPrefab.GetComponentInChildren<TMP_Text>(true) : null;
+            var root = new GameObject("LFModMenu_Search", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            root.transform.SetParent(content, false);
+            root.transform.SetAsLastSibling();
+            root.GetComponent<LayoutElement>().preferredHeight = 64;
+            root.GetComponent<LayoutElement>().minHeight = 64;
+            var bg = root.GetComponent<Image>();
+            bg.color = new Color(1f, 1f, 1f, 0.12f);
+
+            var area = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
+            var art = (RectTransform)area.transform;
+            art.SetParent(root.transform, false);
+            art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one;
+            art.offsetMin = new Vector2(16, 6); art.offsetMax = new Vector2(-16, -6);
+
+            TextMeshProUGUI Txt(string name, string text, Color c)
+            {
+                var go = new GameObject(name, typeof(RectTransform));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(art, false);
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                var t = go.AddComponent<TextMeshProUGUI>();
+                if (fontSrc != null) { t.font = fontSrc.font; t.fontSharedMaterial = fontSrc.fontSharedMaterial; }
+                t.fontSize = 34; t.color = c; t.text = text;
+                t.alignment = TextAlignmentOptions.MidlineLeft;
+                t.enableWordWrapping = false;
+                return t;
+            }
+            var placeholder = Txt("Placeholder", "SEARCH SETTINGS...", new Color(1f, 1f, 1f, 0.45f));
+            var input = Txt("Text", "", Color.white);
+
+            var field = root.AddComponent<TMP_InputField>();
+            field.textViewport = art;
+            field.textComponent = input;
+            field.placeholder = placeholder;
+            field.targetGraphic = bg;
+            field.fontAsset = input.font;
+            field.pointSize = 34;
+            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.onValueChanged.AddListener(v => { query = v ?? ""; Apply(); });
         }
 
         /// <summary>A plugin with its own config file (not its BepInEx Config) can still show settings here:
@@ -228,9 +350,9 @@ namespace LFModMenu
             return true;
         }
 
-        private void Header(string text, float scale = 1f)
+        private GameObject Header(string text, float scale = 1f)
         {
-            if (s.headerPrefab == null) return;
+            if (s.headerPrefab == null) return null;
             var go = Copy(s.headerPrefab);
             ModsTab.SetLabel(go, text);
             if (scale != 1f)
@@ -245,6 +367,7 @@ namespace LFModMenu
                 var le = go.GetComponent<LayoutElement>();
                 if (le != null && le.preferredHeight > 0) le.preferredHeight *= scale;
             }
+            return go;
         }
 
         private void Row(ConfigEntryBase e)

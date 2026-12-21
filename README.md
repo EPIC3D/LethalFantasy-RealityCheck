@@ -15,7 +15,11 @@ the game's settings for every installed BepInEx plugin.
 
 **During gameplay** – the panels only show up when they have something to say:
 
-- **Size bar:** her weight next to her height (`90m  8.92 kt`).
+- **Size bar:** her real height and her weight. The game's number runs about
+  1.6× larger than its own world (doors are 2.08 m, you are 1.70 m), so by
+  default the bar shows the real height (`56 m  2.1 kt`); in heels, geta or
+  boots it says so (`15.9 m with heels`). `[General] Heights` switches back to
+  the game's number, or shows both.
 - **Bottom right, when you look at her:** her weight, your size to her, her
   height and how warm it feels up there, each as a comparison. Changed
   examples pop as she grows; the panel fades out when you look away.
@@ -49,6 +53,13 @@ the game's settings for every installed BepInEx plugin.
   levels (shoulders, bust, waist, hips, knee, ankle); a ring around her foot
   with sole area, pressure and weight; your distance to her. Zoom onto a part
   of her (down to her toes) to read its numbers.
+- **You at her size** (key J): the well-known things she has outgrown as small
+  holograms on the ground in front of you, shrunk the way she sees them, each
+  over the outline of her sole, with a 2 m tape.
+- **Line-up** (key F9): copies of the giantesses at their natural size,
+  barefoot, beside you with a tape, a house door and your eye level.
+- **Delayed quakes:** her far steps are seen first, then the ground shakes,
+  then you hear them, as over the real distance.
 - **Level report:** when a mission ends (complete or death), a short summary of
   how big she grew, her steps, stomps and quakes, and how far you walked.
 - **Achievements:** Stiff Neck, Aching Feet, Everything Hurts, Worth It?,
@@ -134,15 +145,18 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
     interval; the staring meter (`StaringMeter`, `StareZoomStrength`,
     `StareDialogue`, `StareGrowth`) and the reset switches
     (`ResetAchievements`, `ResetStaringStats`); the measuring tape (`HoloTape`,
-    `HoloTapeKey`) and the level report (`LevelReport`)
-  - `[PausePanel] Show`
+    `HoloTapeKey`), you at her size (`HoloTableKey`), the line-up
+    (`LineupKey`) and the level report (`LevelReport`)
+  - `[General] Heights` – Real (default), GameAndReal or Game
+  - `[PausePanel] Show`, `SizeTape`
   - `[Feel]` – the bottom-left panel; `OnlyOnChange`, `BodyTimeScale` (how fast you heat up or
     chill), `AirTemperatureOffset`, `BaseBreeze` (0 = still air), her heat
     (`HerHeatEffects`, `HerHeatModel`), her sweat (`HerSweat`,
     `BigSweatDrops`), `ColdShiver`
   - `[Bodies]` – the natural height and weight of each character and of you
     (Akipo 1.62 m / 55 kg, Red 1.72 m / 68 kg, Blue 1.70 m / 66 kg – assumptions,
-    bust included; clothes and shoes are added on top)
+    bust included; clothes and shoes are added on top), `PlayerHeight` (1.70 m)
+    and `CameraFollowsHeight` (your view at that eye height)
 - `com.epicopy.lfmodmenu.cfg` – tab title, hidden plugins, the `Plugins:` line
 
 ## Building from source

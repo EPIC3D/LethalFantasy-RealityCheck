@@ -18,13 +18,14 @@ namespace LFModMenu
     {
         public const string Guid = "com.epicopy.lfmodmenu";
         public const string Name = "LF Mod Menu";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<string> TabTitle;
         internal static ConfigEntry<string> HiddenPlugins;
         internal static ConfigEntry<bool> ShowOwnSettings;
         internal static ConfigEntry<PluginLineMode> PluginLine;
+        internal static ConfigEntry<string> OpenMods;
 
         private void Awake()
         {
@@ -36,6 +37,8 @@ namespace LFModMenu
                 "List the Mod Menu's own settings in the tab too.");
             PluginLine = Config.Bind("General", "PauseMenuPluginLine", PluginLineMode.Names,
                 "Extra line under the pause menu's Level/Seed/Mods/Env info listing the installed BepInEx plugins.");
+            OpenMods = Config.Bind("General", "OpenMods", "",
+                "Mods whose settings are unfolded in the MODS tab (GUIDs, kept automatically when you click a mod's name).");
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }

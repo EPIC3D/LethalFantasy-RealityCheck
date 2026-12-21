@@ -422,7 +422,9 @@ namespace RealityCheck
 
         private static Entry Build(string name, double baseHeight, double baseMass, float h)
         {
-            var s = SizeStats.Compute(baseHeight, baseMass, h);
+            var ch = name == "Solana" ? CharacterType.RedTwin : name == "Selena" ? CharacterType.BlueTwin : CharacterType.Akipo;
+            var fb = Plugin.BodyOf(ch);
+            var s = SizeStats.Compute(baseHeight, baseMass, h, fb.footL, fb.footW);
             var u = Plugin.Units.Value;
             double ph = Plugin.YouHeight;
             var sb = new StringBuilder();

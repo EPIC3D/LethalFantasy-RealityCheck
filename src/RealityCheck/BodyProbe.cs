@@ -14,11 +14,59 @@ namespace RealityCheck
         private void Update()
         {
             if (!Plugin.BodyProbeOn.Value || !Input.GetKeyDown(KeyCode.F8)) return;
-            try { foreach (var g in FindObjectsOfType<Giantess>()) Measure(g); }
+            try { foreach (var g in FindObjectsOfType<Giantess>()) { Measure(g); Shoe(g); } }
             catch (System.Exception e) { Plugin.Log.LogWarning("[Body] " + e); }
         }
 
         private static readonly List<Vector3> pts = new List<Vector3>();
+
+        // Shoe lift: foot bones and the lowest shoe / skin vertex above her root, in natural cm.
+        private static void Shoe(Giantess g)
+        {
+            var body = Plugin.BodyOf(Plugin.CharacterOf(g));
+            float y0 = g.transform.position.y, s = Mathf.Max(g.scale, 1e-4f);
+            float cm = body.height * 100f / (TrueScale.UnitsPerScale(g) * s);
+            string type = "?";
+            try { type = g.variation.currentShoeVariation.shoeType.ToString(); } catch { }
+            var an = g.GetComponentInChildren<Animator>();
+            float Bone(HumanBodyBones b) { var t = an != null && an.isHuman ? an.GetBoneTransform(b) : null; return t == null ? float.NaN : (t.position.y - y0) * cm; }
+            float shoeMin = float.MaxValue, skinMin = float.MaxValue;
+            var mesh = new Mesh(); var v = new List<Vector3>();
+            foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy || r.sharedMesh == null) continue;
+                string n = r.name.ToLowerInvariant();
+                bool shoe = n.Contains("shoe") || n.Contains("heel") || n.Contains("geta") || n.Contains("boot") || n.Contains("sandal") || n.Contains("slipper") || n.Contains("sock") || n.Contains("tabi");
+                r.BakeMesh(mesh, true); mesh.GetVertices(v);
+                var m = Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
+                float lo = float.MaxValue;
+                foreach (var p in v) lo = Mathf.Min(lo, m.MultiplyPoint3x4(p).y);
+                lo = (lo - y0) * cm;
+                Plugin.Log.LogInfo($"[Shoe]   mesh '{r.name}' lowest {lo:F1} cm");
+                if (shoe) shoeMin = Mathf.Min(shoeMin, lo); else skinMin = Mathf.Min(skinMin, lo);
+            }
+            Destroy(mesh);
+            // every footwear's own avatar: hip height in its rest skeleton vs barefoot → lift without changing clothes
+            float bare = float.NaN;
+            var hips = new List<(string, float, float)>();
+            foreach (var sv in g.variation.shoeVariations)
+            {
+                float hy = float.NaN;
+                if (sv.avatar != null)
+                {
+                    var hd = sv.avatar.humanDescription; string hb = null;
+                    foreach (var h in hd.human) if (h.humanName == "Hips") { hb = h.boneName; break; }
+                    if (hb != null) foreach (var sb in hd.skeleton) if (sb.name == hb) { hy = sb.position.y; break; }
+                    if (float.IsNaN(hy)) Plugin.Log.LogInfo($"[Shoe]   {sv.shoeType} avatar '{sv.avatar.name}' human {hd.human?.Length} skel {hd.skeleton?.Length} hips '{hb}'");
+                }
+                else Plugin.Log.LogInfo($"[Shoe]   {sv.shoeType} has no avatar");
+                hips.Add((sv.shoeType.ToString(), hy, sv.yOffset));
+                if (sv.shoeType == ShoeType.Bare) bare = hy;
+            }
+            foreach (var (n, hy, yo) in hips)
+                Plugin.Log.LogInfo($"[Shoe] {body.name} avail {n}: hipsY {hy:F4} (bare {bare:F4}) lift ≈ {(hy / bare - 1f) * 0.565f * body.height * 100f:F1} cm natural, yOffset {yo:F3}");
+            Plugin.Log.LogInfo($"[Shoe] {body.name} {type}: foot bone {Bone(HumanBodyBones.LeftFoot):F1} cm, toes {Bone(HumanBodyBones.LeftToes):F1} cm, lowest shoe {shoeMin:F1}, lowest other {skinMin:F1} (natural cm above root)");
+        }
 
         private static void Measure(Giantess g)
         {

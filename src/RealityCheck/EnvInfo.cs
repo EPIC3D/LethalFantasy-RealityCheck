@@ -135,12 +135,13 @@ namespace RealityCheck
                 Bounds b = renderers[0].bounds;
                 foreach (var r in renderers) b.Encapsulate(r.bounds);
                 double longest = Math.Max(b.size.x, Math.Max(b.size.y, b.size.z)) * mpu;
-                // foot (15.2% of height); sock ≈ foot + ankle; stomach ≈ 30 cm on a 1.62 m woman
-                double baseH = Plugin.AkipoHeight.Value;   // her proportions: a normal woman's
+                // foot (12.9% of her height, measured on Akipo's model); sock ≈ foot + ankle; stomach ≈ 30 cm on a 1.62 m woman
+                double baseH = Plugin.AkipoHeight.Value;
+                var ak = Plugin.BodyOf(CharacterType.Akipo);
                 double height = kind == Kind.Stomach ? longest / (0.30 / baseH)
-                    : kind == Kind.Sock ? longest / (0.152 * 1.4)
-                    : longest / 0.152;   // the bare foot itself
-                giant = SizeStats.Compute(baseH, Plugin.AkipoMass.Value, height);
+                    : kind == Kind.Sock ? longest / (ak.footL * 1.4)
+                    : longest / ak.footL;   // the bare foot itself
+                giant = SizeStats.Compute(baseH, Plugin.AkipoMass.Value, height, ak.footL, ak.footW);
                 var player = PlayerDriver.LocalPlayer;
                 if (player != null) gapAbove = Math.Max(0, (b.max.y - player.transform.position.y) * mpu);
                 Plugin.Log.LogDebug($"{kind}: object {longest:0} m → its giant is {height / 1000:0.0} km tall");

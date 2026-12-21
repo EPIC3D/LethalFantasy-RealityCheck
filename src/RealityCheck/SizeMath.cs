@@ -19,7 +19,7 @@ namespace RealityCheck
         public const double ScaleHeight = 8_434;      // m, isothermal atmosphere
 
         // Reference values at natural size (k = 1).
-        public const double FootLengthRatio = 0.152;  // foot length / height
+        public const double FootLengthRatio = 0.152;  // foot length / height: an average person (the game models have smaller feet, see Plugin.BodyOf)
         public const double FootWidthRatio = 0.38;    // foot width / foot length
         public const double SoleFill = 0.72;          // footprint area / (length × width)
         public const double HeartToBrainRatio = 0.19; // vertical heart–brain distance / height
@@ -48,6 +48,7 @@ namespace RealityCheck
 
         // --- Results -----------------------------------------------------------------------
         public double K, Mass, Volume, SurfaceArea;
+        public double FootRatio, FootWidthShare;
         public double FootLength, FootWidth, SoleArea, FingerWidth, StepLength, EyeHeight;
         public double GroundPressurePa;
         public double ShoeInsulation, ShoeSweat = 1;   // set by Footwear.Apply
@@ -59,9 +60,11 @@ namespace RealityCheck
         public double BallSize, BallKg, ImpactRealTnt, ImpactFantasyTnt;
         public double ThrowSpeedReal, ThrowSpeedFantasy, ThrowRangeReal, ThrowRangeFantasy;
 
-        public static SizeStats Compute(double baseHeight, double baseMass, double height)
+        /// <param name="footRatio">her foot length / height (measured on the models: Akipo 0.129, the twins 0.120)</param>
+        /// <param name="footWidth">her foot width / foot length (Akipo 0.38, the twins 0.41)</param>
+        public static SizeStats Compute(double baseHeight, double baseMass, double height, double footRatio = FootLengthRatio, double footWidth = FootWidthRatio)
         {
-            var s = new SizeStats { BaseHeight = baseHeight, BaseMass = baseMass, Height = height };
+            var s = new SizeStats { BaseHeight = baseHeight, BaseMass = baseMass, Height = height, FootRatio = footRatio, FootWidthShare = footWidth };
             double k = s.K = height / baseHeight;
             double k2 = k * k, k3 = k2 * k;
 
@@ -70,8 +73,8 @@ namespace RealityCheck
             // Mosteller body surface area at natural size, scaled by k².
             s.SurfaceArea = Math.Sqrt(baseHeight * 100 * baseMass / 3600) * k2;
 
-            s.FootLength = FootLengthRatio * height;
-            s.FootWidth = FootWidthRatio * s.FootLength;
+            s.FootLength = footRatio * height;
+            s.FootWidth = footWidth * s.FootLength;
             s.SoleArea = SoleFill * s.FootLength * s.FootWidth;
             s.FingerWidth = FingerWidthRatio * height;
             s.StepLength = 0.413 * height;

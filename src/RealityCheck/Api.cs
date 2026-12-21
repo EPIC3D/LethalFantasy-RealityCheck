@@ -51,7 +51,7 @@ namespace RealityCheck
                     var body = Plugin.BodyOf(Plugin.CharacterOf(g));
                     double h = Plugin.HeightOf(g);
                     FeelPanel.HerDrip.TryGetValue(body.name, out double drip);
-                    var st = SizeStats.Compute(body.height, body.mass, h);
+                    var st = SizeStats.Compute(body.height, body.mass, h, body.footL, body.footW);
                     yield return (g, drip, h, st.SoleArea);
                 }
             }

@@ -187,9 +187,9 @@ namespace RealityCheck
                 if (headUnits <= 0.01f) continue;
                 var body = Plugin.BodyOf(Plugin.CharacterOf(g));
                 float h = Plugin.HeightOf(g);
-                double mPerUnit = h * 0.93 / headUnits;
+                double mPerUnit = Math.Max(1e-6, Plugin.MetresPerUnit());   // fixed scale: her head moves when she crouches
                 // You: your eyes (camera) and the feet under them; without a camera, the body position.
-                Vector3 yourHead = eye ?? bodyPos + Vector3.up * (float)(1.6 / mPerUnit);
+                Vector3 yourHead = eye ?? bodyPos + Vector3.up * (float)(1.58 / mPerUnit);
                 Vector3 p = yourHead - Vector3.up * (float)(1.6 / mPerUnit);
                 // Her body as a vertical line from feet to head, ~12% of her height in radius.
                 Vector3 axis = head - feet;
@@ -198,7 +198,7 @@ namespace RealityCheck
                 if (d < best)
                 {
                     best = Math.Max(0, d);
-                    bestStats = SizeStats.Compute(body.height, body.mass, h);
+                    bestStats = SizeStats.Compute(body.height, body.mass, h, body.footL, body.footW);
                     altitude = Math.Max(0, (p.y - feet.y) * mPerUnit);   // climbing her lifts you into thinner, colder air
                     Vector3 mouth = g.mouthTransform != null ? g.mouthTransform.position : head;
                     mouthDist = Vector3.Distance(yourHead, mouth) * mPerUnit;
@@ -380,7 +380,7 @@ namespace RealityCheck
         {
             if (g == null || !Plugin.HeatGameplay.Value || LootZoneManager.Instance == null) return;
             var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g), body.footL, body.footW), g);
             double depth = Math.Max(0.05, 0.02 * s.FootLength);
             double drop = dropUnits * lastMpu;
             double heat = 0.5 * s.JumpStompEnergy(drop) / (2.2e6 * 2 * s.SoleArea * depth);
@@ -393,7 +393,7 @@ namespace RealityCheck
             if (g == null || !Plugin.HeatGameplay.Value || LootZoneManager.Instance == null)
                 return;
             var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g), body.footL, body.footW), g);
             // The ground only takes the work of being squeezed (~20% compaction), not the full pressure.
             double crush = 0.2 * s.GroundPressurePa / 2.2e6;
             // Her warm sole (34 °C) rests on the ground for seconds: the surface takes on about half the
@@ -447,7 +447,7 @@ namespace RealityCheck
             }
             if (best == null) return;
             var body = Plugin.BodyOf(Plugin.CharacterOf(best));
-            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(best)), best);
+            var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(best), body.footL, body.footW), best);
             // the print goes where her sole is, not where you stood: on a near miss there is no print under you
             if (best.animator == null) return;
             var lf = best.animator.GetBoneTransform(HumanBodyBones.LeftFoot);
@@ -545,7 +545,7 @@ namespace RealityCheck
             foreach (var g in PausePanel.Giantesses())
             {
                 var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-                var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g)), g);
+                var s = Footwear.Apply(SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g), body.footL, body.footW), g);
                 double r = Math.Max(50, s.Height), mix = Math.Max(1000, s.Height);
                 buildup.TryGetValue(g, out double t);
                 double dryW = HerBody(g, body.name, s, t, dt);   // only her dry heat loss warms the air
@@ -647,7 +647,7 @@ namespace RealityCheck
                     float units = other.headTransform.position.y - other.transform.position.y;
                     if (units <= 0.01f) continue;
                     float h = Plugin.HeightOf(other);
-                    var (r2, _, p2) = Wind.Warmth(other, you, h * 0.93 / units, h);
+                    var (r2, _, p2) = Wind.Warmth(other, you, Math.Max(1e-6, Plugin.MetresPerUnit()), h);
                     if (p2 == null) continue;
                     radiant += r2;
                     if (r2 >= SizeStats.FeltRadiantWm2) warmers++;
