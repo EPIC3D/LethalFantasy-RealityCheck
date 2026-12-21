@@ -12,7 +12,9 @@ namespace RealityCheck
     internal class HoloTable : MonoBehaviour
     {
         private const int MaxItems = 7;
-        private static readonly Color Wire = new Color(0.45f, 0.95f, 1f, 1f);
+        private static readonly Color WireBase = new Color(0.45f, 0.95f, 1f, 1f);
+        private static readonly Color NextCol = new Color(1f, 0.8f, 0.35f, 1f);   // the next thing she will outgrow: gold
+        private static Color Wire = WireBase;
         private static readonly Color SoleCol = new Color(1f, 0.45f, 0.75f, 1f);   // her foot: pink, apart from the cyan examples
         private static readonly Color TapeCol = new Color(1f, 0.85f, 0.3f, 1f);
         private float thick;   // extra parallel strokes make the 1-pixel lines bolder
@@ -151,6 +153,10 @@ namespace RealityCheck
                     pick.Add((m, en));
                 }
                 pick.Reverse();   // small on the left, big on the right
+                // and the next thing she has not reached yet, at the far right
+                string nextEn = null;
+                foreach (var (m, en) in hs)
+                    if (!Skip(en) && m > hm * 1.02) { pick.Add((m, en)); nextEn = en; break; }
                 // you first, at your own size: to her you are that small
                 pick.RemoveAll(p => p.en.Contains("adult"));
                 pick.Insert(0, (YouHeight, "you"));
@@ -163,7 +169,7 @@ namespace RealityCheck
                 {
                     float h = Unit(m / k), w = h * Width(en);
                     float fs0 = Mathf.Clamp(h * 0.12f, Unit(0.09), Unit(0.6));
-                    float slot = Mathf.Max(w, en.Length * 0.6f * fs0, Unit(0.15));   // the name lies flat under it: keep names apart
+                    float slot = Mathf.Max(w, (en.Length + (en == nextEn ? 6 : 0)) * 0.6f * fs0, Unit(0.15));   // the name lies flat under it: keep names apart
                     spots.Add((x0 + slot / 2, w, h, en, m));
                     x0 += slot + gap;
                 }
@@ -178,7 +184,10 @@ namespace RealityCheck
                 foreach (var s in spots)
                 {
                     Vector3 basePos = start + side * s.x;
+                    bool isNext = s.en == nextEn;
+                    Wire = isNext ? NextCol : WireBase;
                     Shape(s.en, basePos, s.w, s.h);
+                    Wire = WireBase;
                     var l = Label(li++);
                     float fs = Mathf.Clamp(s.h * 0.12f, Unit(0.09), Unit(0.6));
                     l.transform.localScale = Vector3.one * fs;   // fontSize 10 is about one unit tall
@@ -186,8 +195,8 @@ namespace RealityCheck
                     l.transform.position = basePos - fwd * front + Vector3.up * lift;
                     l.transform.rotation = flat;
                     maxFront = Mathf.Max(maxFront, front + fs * 2.2f);
-                    l.text = char.ToUpperInvariant(s.en[0]) + s.en.Substring(1);
-                    l.color = s.en == "you" ? Color.white : Wire;
+                    l.text = (isNext ? "Next: " : "") + char.ToUpperInvariant(s.en[0]) + s.en.Substring(1);
+                    l.color = s.en == "you" ? Color.white : isNext ? NextCol : Wire;
                 }
                 // her own sole under every example: to her it is just her foot
                 if (spots.Count > 0)
