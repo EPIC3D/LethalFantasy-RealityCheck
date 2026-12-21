@@ -25,7 +25,8 @@ See [docs/SCALE_SURVEY.md](docs/SCALE_SURVEY.md).
 
 - **You at her size** (key J): the well-known things she has outgrown as small
   wire holograms on the ground in front of you, shrunk the way she sees them,
-  each over the outline of her sole, labels lying on the ground, a 2 m tape.
+  each over the outline of her sole, labels lying on the ground, a 2 m tape,
+  and the next thing she will outgrow in gold.
 - **Line-up** (key F9): copies of the giantesses at their natural size,
   barefoot and without hats, beside you with a tape, a house door outline and
   your eye level.
