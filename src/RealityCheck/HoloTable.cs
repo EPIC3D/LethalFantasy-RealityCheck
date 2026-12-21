@@ -148,7 +148,7 @@ namespace RealityCheck
                 for (int i = hs.Length - 1; i >= 0 && pick.Count < MaxItems; i--)
                 {
                     var (m, en) = hs[i];
-                    if (Skip(en) || m > hm * 1.02 || m / k < 0.02) continue;
+                    if (Skip(en) || m > hm * 1.02 || m / k < 0.05) continue;   // under ~5 cm at her size: a dot, not worth a label
                     if (pick.Count > 0 && pick[pick.Count - 1].m / m < 1.8) continue;
                     pick.Add((m, en));
                 }
@@ -234,7 +234,7 @@ namespace RealityCheck
                 var t = Label(li++);
                 float ts = Mathf.Max(Unit(0.08), x0 * 0.03f);
                 t.transform.localScale = Vector3.one * ts;
-                t.transform.position = start + side * (x0 / 2) - fwd * (maxFront + ts * 0.5f) + Vector3.up * lift;
+                t.transform.position = start + side * (x0 / 2) - fwd * (maxFront + ts * 1.6f) + Vector3.up * lift;   // a clear row in front of the names
                 t.transform.rotation = flat;
                 t.text = $"<b>{HudPanel.Colored(body.name)}'s view</b>  <size=70%><alpha=#AA>you at her size, ×{Fmt.Num(k)}  ·  she stands {Fmt.Length(hm * (1 + Footwear.LiftM(g) / body.height), u)}{(Footwear.LiftNote(g) is string sn ? " " + sn : "")}";
                 t.color = Color.white;
@@ -335,6 +335,27 @@ namespace RealityCheck
                     Line(p[i], m, Wire); Line(m, top, Wire); Line(p[i], p[(i + 1) % 4], Wire);
                     Line(m, mid + (p[(i + 1) % 4] - b) * t * 2, Wire);
                 }
+                return;
+            }
+            // slim landmarks: a tapering shaft and a point (Skytree, Burj: a spire; Big Ben, the Monument: a short cap)
+            bool spire = n.Contains("Skytree") || n.Contains("Burj");
+            if (spire || n.Contains("Big Ben") || n.Contains("Mon."))
+            {
+                float bodyH = spire ? 0.78f : 0.9f, shrink = spire ? 0.35f : 0.75f;
+                Vector3[] p = { -r - f, r - f, r + f, -r + f };
+                Vector3 top = b + up, sh = b + up * bodyH;
+                for (int i = 0; i < 4; i++)
+                {
+                    Vector3 a = b + p[i], z = b + p[(i + 1) % 4], a2 = sh + p[i] * shrink, z2 = sh + p[(i + 1) % 4] * shrink;
+                    Line(a, z, Wire); Line(a2, z2, Wire); Line(a, a2, Wire); Line(a2, top, Wire);
+                }
+                if (spire)   // the observation decks
+                    for (int k = 1; k < 3; k++)
+                    {
+                        float y = bodyH * (0.45f + 0.25f * k) / 1f, sc = Mathf.Lerp(1f, shrink, y / bodyH);
+                        Vector3 c0 = b + up * y;
+                        for (int i = 0; i < 4; i++) Line(c0 + p[i] * sc * 1.25f, c0 + p[(i + 1) % 4] * sc * 1.25f, Wire);
+                    }
                 return;
             }
             // a box; a house gets a roof
