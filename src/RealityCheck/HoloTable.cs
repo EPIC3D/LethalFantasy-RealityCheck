@@ -282,6 +282,7 @@ namespace RealityCheck
             if (n.Contains("Eiffel")) return 0.38f;
             if (n.Contains("curb")) return 2f;
             if (n.Contains("chair") || n.Contains("table")) return 1f;
+            if (n.Contains("townhouse")) return 0.6f;   // narrow and tall: three storeys on a small plot
             if (n.Contains("house")) return 1.3f;
             if (n.Contains("Statue") || n.Contains("Mon.") || n.Contains("Skytree") || n.Contains("Burj") || n.Contains("Big Ben")) return 0.15f;
             return 0.35f;   // tower blocks, high-rises
@@ -342,6 +343,12 @@ namespace RealityCheck
                 Line(r1, r2, Wire);
                 Line(q[0] + Vector3.up * wallH, r1, Wire); Line(q[1] + Vector3.up * wallH, r1, Wire);
                 Line(q[3] + Vector3.up * wallH, r2, Wire); Line(q[2] + Vector3.up * wallH, r2, Wire);
+                if (n.Contains("townhouse"))   // its storeys, so it does not read as a big barn
+                    for (int k = 1; k < 3; k++)
+                    {
+                        Vector3 fl = Vector3.up * (wallH * k / 3f);
+                        for (int i = 0; i < 4; i++) Line(q[i] + fl, q[(i + 1) % 4] + fl, Wire);
+                    }
             }
         }
     }
