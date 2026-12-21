@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.0 – True scale, you at her size, line-up
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; LetItSnow 0.2.0 recommended.
+
+**True scale.** Measured in the game: its world is built in real metres (house
+doors 2.08 m, the player 1.70 m with eyes at 1.58 m), but its size number runs
+about 1.6× larger than her model (90 m at mission start is ~56 m real).
+See [docs/SCALE_SURVEY.md](docs/SCALE_SURVEY.md).
+
+- `[General] Heights`: Real (default) shows the real height on the size bar,
+  the tapes and in every comparison; GameAndReal shows both; Game the game's
+  number only. LetItSnow's snow and flood depths follow it.
+- Shoes count: heels, geta, pokkuri and boots lift her (measured on the
+  models, up to ~12 cm at her natural size); the shown height says
+  "with heels" etc. Her weight and body sizes stay barefoot.
+- Measured feet: Akipo 0.129 × her height (width 0.38 of the length), the
+  twins 0.120 (0.41) instead of an average.
+- `[Bodies] PlayerHeight` now 1.70 m by default (the game's player); new
+  `CameraFollowsHeight` moves your view to that eye height (not while she
+  holds or carries you).
+
+**New**
+
+- **You at her size** (key J): the well-known things she has outgrown as small
+  wire holograms on the ground in front of you, shrunk the way she sees them,
+  each over the outline of her sole, labels lying on the ground, a 2 m tape.
+- **Line-up** (key F9): copies of the giantesses at their natural size,
+  barefoot and without hats, beside you with a tape, a house door outline and
+  your eye level.
+- **Pause menu size tape** beside her picture (`[PausePanel] SizeTape`).
+- **Delayed quakes:** her far steps shake the ground after the time a ground
+  wave needs, and are heard at the speed of sound (`[Feel] QuakeDelay`).
+
+**Fixes**
+
+- Hotkeys no longer fire while you type in a text field (Mod Menu search).
+- The measuring tape no longer depends on her pose; no per-frame allocations.
+- Less work per frame: the sun is looked up once per scene.
+
+**LF Mod Menu 0.3.0:** sections collapse, and a search box filters the settings.
+
 ## 0.5.1 – More body sizes, smoother lobby
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.2.0. Works on its own; LetItSnow 0.2.0 recommended.

@@ -119,6 +119,18 @@ namespace RealityCheck
         private static bool menuOpen;
 
         /// <summary>True while a crafting / cauldron / enchanting grid menu is open (checked at most twice a second).</summary>
+        /// <summary>A text field has the keyboard (e.g. the mod menu's search): hotkeys must not fire.</summary>
+        public static bool Typing()
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            var go = es != null ? es.currentSelectedGameObject : null;
+            if (go == null) return false;
+            var f = go.GetComponent<TMP_InputField>();
+            if (f != null && f.isFocused) return true;
+            var f2 = go.GetComponent<InputField>();
+            return f2 != null && f2.isFocused;
+        }
+
         public static bool CraftingOpen()
         {
             // The bag (Tab): stats and enchantments in the middle of the screen.

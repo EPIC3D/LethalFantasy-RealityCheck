@@ -11,15 +11,17 @@ namespace RealityCheck
     internal static class HudPatch
     {
         private static bool failed;
-        private static readonly System.Collections.Generic.Dictionary<int, (float next, string text)> cache =
-            new System.Collections.Generic.Dictionary<int, (float, string)>();
+        private static readonly System.Collections.Generic.Dictionary<int, (float next, string text, string real)> cache =
+            new System.Collections.Generic.Dictionary<int, (float, string, string)>();
 
         internal static void Clear() => cache.Clear();
 
         [HarmonyPostfix]
         private static void Postfix(Giantess __instance, float sizeValue, ref ValueTuple<string, float, float> __result)
         {
-            if (failed || !Plugin.HudWeight.Value || sizeValue <= 0f) return;
+            if (failed || sizeValue <= 0f) return;
+            var mode = Plugin.SizeDisplay.Value;
+            if (!Plugin.HudWeight.Value && mode == SizeShown.Game) return;
             try
             {
                 // The game asks every frame; the weight text is rebuilt at most once a second per giantess.
@@ -29,11 +31,19 @@ namespace RealityCheck
                 {
                     if (cache.Count > 32) cache.Clear();   // old giantesses from earlier scenes
                     var body = Plugin.BodyOf(Plugin.CharacterOf(__instance));
-                    double k = sizeValue / body.height;
+                    double ratio = TrueScale.Ratio(__instance), bare = sizeValue * ratio;
+                    double k = (mode == SizeShown.Real ? bare : sizeValue) / body.height;   // weight: from her bare body
+                    double real = bare * (1 + Footwear.LiftM(__instance) / body.height);   // shown: standing in her shoes
                     double kg = body.mass * k * k * k;
-                    c = (now + 1f, "  <size=75%>" + Fmt.Mass(kg, Plugin.Units.Value) + "</size>");
+                    string t = "";
+                    string note = Footwear.LiftNote(__instance);
+                    string shown = Fmt.Length(real, Plugin.Units.Value) + (note != null ? " <size=75%>" + note + "</size>" : "");
+                    if (mode == SizeShown.GameAndReal && ratio != 1) t += "  <size=75%>(real " + Fmt.Length(real, Plugin.Units.Value) + (note != null ? " " + note : "") + ")</size>";
+                    if (Plugin.HudWeight.Value) t += "  <size=75%>" + Fmt.Mass(kg, Plugin.Units.Value) + "</size>";
+                    c = (now + 0.25f, t, mode == SizeShown.Real && ratio != 1 ? shown : null);   // 4 Hz: the bar's number moves smoothly
                     cache[id] = c;
                 }
+                if (c.real != null) __result.Item1 = c.real;   // the real number in the game's place
                 __result.Item1 += c.text;
             }
             catch (Exception e)

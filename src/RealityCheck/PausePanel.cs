@@ -229,25 +229,39 @@ namespace RealityCheck
             string all = BuildText();
             if (!expanded || text2 == null) { text.enableAutoSizing = true; text.text = all; DrawBands(text); if (text2 != null) DrawBands(text2); return; }
 
-            // Two columns: split between sections (blank lines) near the middle.
-            var blocks = all.Replace("\r", "").Split(new[] { "\n\n" }, StringSplitOptions.None);
-            // Cut only before a section title, where the taller column is shortest.
-            int Lines(int from, int to) { int n = 0; for (int i = from; i < to; i++) n += blocks[i].Split('\n').Length + 1; return n; }
-            int cut = blocks.Length, best = int.MaxValue;
-            for (int i = 2; i < blocks.Length; i++)   // block 0 is her name: keep a section with it
+            // Two columns, as even as possible. Cut before a section title, or inside a long section
+            // (a table like BODY PARTS) between its rows: the right column then repeats the section's
+            // title and column header, so a single long table also fills both columns.
+            var lines = all.Replace("\r", "").Split('\n');
+            int n = lines.Length;
+            bool IsTitle(string l) => l.StartsWith($"<color={Head}><b>");
+            int cut = n, best = n;
+            string carry = "";
+            int secStart = -1;
+            for (int i = 0; i < n; i++)
             {
-                if (!blocks[i].TrimStart('\n').StartsWith($"<color={Head}><b>")) continue;
-                int tallest = Math.Max(Lines(0, i), Lines(i, blocks.Length) + 2);
-                if (tallest < best) { best = tallest; cut = i; }
+                if (IsTitle(lines[i])) secStart = i;
+                if (i < 3 || secStart < 2) continue;   // her name and the first lines stay on the left
+                string head = "";
+                if (IsTitle(lines[i])) { if (lines[i - 1].Length != 0) continue; }   // before a title (after its blank line)
+                else
+                {
+                    // inside a section: only between rows, at least 4 rows into it, never on a note or blank line
+                    if (i - secStart < 4 || !lines[i].StartsWith("<link=") || lines[i - 1].Length == 0) continue;
+                    bool colHead = secStart + 1 < n && lines[secStart + 1].Contains($"<color={Dim}></color>");   // a row with no label: the column titles
+                    head = lines[secStart] + "\n" + (colHead ? lines[secStart + 1] + "\n" : "");
+                }
+                int right = n - i + (head.Length > 0 ? head.Split('\n').Length - 1 : 0) + 2;
+                int tallest = Math.Max(i, right);
+                if (tallest < best) { best = tallest; cut = i; carry = head; }
             }
-            if (cut < blocks.Length && best >= Lines(0, blocks.Length)) cut = blocks.Length;   // no gain: one column
-            string left = string.Join("\n\n", blocks, 0, cut);
-            string right = cut < blocks.Length ? string.Join("\n\n", blocks, cut, blocks.Length - cut) : "";
+            string left = string.Join("\n", lines, 0, cut).TrimEnd('\n');
+            string rightText = cut < n ? carry + string.Join("\n", lines, cut, n - cut) : "";
             text2.fontSizeMax = text.fontSizeMax;
             text2.fontSizeMin = text.fontSizeMin;
             text.enableAutoSizing = text2.enableAutoSizing = true;
             text.text = left;
-            text2.text = "\n\n" + right;   // two lines lower: her name and a gap open the left column
+            text2.text = "\n\n" + rightText;   // two lines lower: her name and a gap open the left column
             text.ForceMeshUpdate();
             text2.ForceMeshUpdate();
             float size = Mathf.Min(text.fontSize, text2.fontSize);   // the same font size in both columns
@@ -267,7 +281,7 @@ namespace RealityCheck
         internal static List<(string name, SizeStats s)> Current() =>
             Giantesses()
                 .Select(g => (body: Plugin.BodyOf(Plugin.CharacterOf(g)), g))
-                .Select(x => (x.body.name, s: Footwear.Apply(SizeStats.Compute(x.body.height, x.body.mass, Plugin.HeightOf(x.g)), x.g)))
+                .Select(x => (x.body.name, s: Footwear.Apply(SizeStats.Compute(x.body.height, x.body.mass, Plugin.HeightOf(x.g), x.body.footL, x.body.footW), x.g)))
                 .OrderByDescending(x => x.s.Height).ToList();
 
         private static string BuildText()
@@ -482,6 +496,15 @@ namespace RealityCheck
                 var c = name == "Solana" ? CharacterType.RedTwin : name == "Selena" ? CharacterType.BlueTwin : CharacterType.Akipo;
                 double cl = Clothes.Kg(c), body = s.BaseMass - cl;
                 Line(sb, "Natural size", $"{Fmt.Length(s.BaseHeight, u)} · {Fmt.Mass(body, u)} <color={Dim}>+ {Fmt.Mass(cl, u)} clothes · bust {Fmt.Mass(Plugin.BustOf(name), u)} each</color>");
+                // Her shadow on flat ground from the game's own sun: length = height / tan(sun elevation).
+                double? sunEl = SunElevationDeg();
+                if (sunEl == null) Line(sb, "Her shadow", "no sun now" + $" <color={Dim}>night or indoors</color>");
+                else if (sunEl.Value < 1) Line(sb, "Her shadow", $"reaches the horizon <color={Dim}>(sun {Fmt.Num(sunEl.Value)}° high)</color>");
+                else
+                {
+                    double shadow = s.Height / Math.Tan(sunEl.Value * Math.PI / 180);
+                    Line(sb, "Her shadow", $"{Fmt.Length(shadow, u)} long " + Ex(Fmt.LikeLength(shadow)) + $" <color={Dim}>(sun {Fmt.Num(sunEl.Value)}° high)</color>");
+                }
             }
             Line(sb, "Weight", $"{Fmt.Mass(s.Mass, u)} · {Fmt.Num(s.Mass / pm)}× you <color={Dim}>~{Fmt.LikeMass(s.Mass)}</color>");
             Line(sb, "Foot", $"{Fmt.Length(s.FootLength, u)} × {Fmt.Length(s.FootWidth, u)} <color={Dim}>~{Fmt.LikeLength(s.FootLength)}</color> <color={Dim}>{Fmt.Num(s.FootLength / ph)}× your height</color>");
@@ -1019,6 +1042,20 @@ namespace RealityCheck
             sb.AppendLine();
         }
 
+        private static SunMoonRotation sunRig;
+        private static int sunScene = -1;
+        /// <summary>The game's sun height above the horizon in degrees, or null when it is down or missing.
+        /// Read when the pause menu builds the page (on opening it), not every frame.</summary>
+        internal static double? SunElevationDeg()
+        {
+            int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (sc != sunScene) { sunScene = sc; sunRig = UnityEngine.Object.FindObjectOfType<SunMoonRotation>(); }   // once a scene: a map without a sun is not searched again
+            var l = sunRig != null ? sunRig.sunLight : null;
+            if (l == null || !l.gameObject.activeInHierarchy) return null;
+            double el = Math.Asin(Mathf.Clamp(-l.transform.forward.y, -1f, 1f)) * 180 / Math.PI;
+            return el > 0 ? el : (double?)null;
+        }
+
         /// <summary>Nerve delay told as game lag: frames at 60 FPS and what that ping feels like online.</summary>
         internal static string Lag(double seconds)
         {
@@ -1072,7 +1109,7 @@ namespace RealityCheck
             for (int i = 0; i < 60; i++)
             {
                 double mid = Math.Sqrt(lo * hi);
-                var t = SizeStats.Compute(s.BaseHeight, s.BaseMass, mid);
+                var t = SizeStats.Compute(s.BaseHeight, s.BaseMass, mid, s.FootRatio, s.FootWidthShare);
                 if (t.ExcessHeatW(t.HeatRealW) > 0) hi = mid; else lo = mid;
             }
             return hi;

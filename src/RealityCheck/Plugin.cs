@@ -16,13 +16,15 @@ namespace RealityCheck
     {
         public const string Guid = "com.epicopy.realitycheck";
         public const string Name = "LethalFantasy RealityCheck";
-        public const string Version = "0.5.1";
+        public const string Version = "0.6.0";
 
         internal static ManualLogSource Log;
 
-        internal static ConfigEntry<bool> HudWeight;
+        internal static ConfigEntry<bool> HudWeight, CameraFollowsHeight;
+        internal static ConfigEntry<SizeShown> SizeDisplay;
         internal static ConfigEntry<WeightUnits> Units;
         internal static ConfigEntry<bool> BodyProbeOn;
+        internal static bool Debug => BodyProbeOn.Value;   // measuring logs (F8 probe, F9 line-up, true scale)
         internal static ConfigEntry<bool> HudPanelEnabled, HudTips, HudInfo, HudOnLook;
         internal static ConfigEntry<float> TickerInterval;
         internal static ConfigEntry<TipPosition> TipPosition;
@@ -35,13 +37,15 @@ namespace RealityCheck
         internal static ConfigEntry<float> AkipoHeight, AkipoMass, RedHeight, RedMass, BlueHeight, BlueMass;
         internal static ConfigEntry<float> PlayerHeight, PlayerMass;
         internal static ConfigEntry<float> AkipoBust, RedBust, BlueBust;
-        internal static ConfigEntry<bool> LevelReportOn, HoloScaleOn;
-        internal static ConfigEntry<KeyCode> HoloKey;
+        internal static ConfigEntry<bool> LevelReportOn, HoloScaleOn, QuakeDelayOn, PauseRulerOn;
+        internal static ConfigEntry<float> QuakeWaveSpeed;
+        internal static ConfigEntry<KeyCode> HoloKey, HoloTableKey, LineupKey;
 
         private void Awake()
         {
             Log = Logger;
             HudWeight = Config.Bind("HUD", "ShowWeight", true, "Show the giantess' weight next to her height on the size bar.");
+            SizeDisplay = Config.Bind("General", "Heights", SizeShown.Real, "Her height: the game counts about 1.6× more than its own world (doors are 2.08 m, you are 1.70 m). Real (default) = the real height on the size bar, the tapes and in every comparison; GameAndReal = the game's number everywhere, with the real one beside it on the size bar; Game = the game's number only.");
             Units = Config.Bind("General", "Units", WeightUnits.Metric, "Units everywhere: Metric (m, kg), Imperial (ft, lb) or Both.");
             HudPanelEnabled = Config.Bind("HUD", "ShowCornerPanel", true, "Small comparison panel in the bottom-right corner during gameplay.");
             HudOnLook = Config.Bind("HUD", "CornerPanelOnLook", true, "Show the corner panel only while you look at a giantess (and a moment after).");
@@ -61,8 +65,12 @@ namespace RealityCheck
             FeelEnabled = Config.Bind("Feel", "Show", true, "Bottom-left: how warm it feels to you and how your body copes.");
             HeatGameplay = Config.Bind("Feel", "HerHeatEffects", true, "Her body heat builds up on the map, draws wind towards her, and too much of it makes you faint (screen effect only, no damage).");
             FrostScreen = Config.Bind("Feel", "FrostScreen", true, "Frost creeps in from the screen edges as you get cold.");
-            BodyProbeOn = Config.Bind("Debug", "BodyProbe", false, "Developer tool: F8 measures the giantess models in the level and writes their proportions to the log.");
+            BodyProbeOn = Config.Bind("Debug", "BodyProbe", false, "Developer tool: F8 measures the giantess models in the level and writes their proportions to the log; also turns on the measuring logs of the F9 line-up and the true-scale check.");
+            QuakeDelayOn = Config.Bind("Feel", "QuakeDelay", true, "Her far steps reach you late, as over the real distance: you see the step, then the ground shakes (ground wave, QuakeWaveSpeed), then you hear it (speed of sound).");
+            PauseRulerOn = Config.Bind("PausePanel", "SizeTape", true, "A measuring tape beside her picture in the pause menu: her height and the well-known heights she has reached.");
             HoloScaleOn = Config.Bind("HUD", "HoloTape", false, "A holographic measuring tape beside the giantess you look at: her height, metre ticks and the well-known heights she has reached.");
+            LineupKey = Config.Bind("HUD", "LineupKey", KeyCode.F9, "Line-up: copies of the giantesses in the level at their natural size (the configured heights, barefoot, no hat) stand beside you with a measuring tape. Press again to remove them (None = off).");
+            HoloTableKey = Config.Bind("HUD", "HoloTableKey", KeyCode.J, "You at her size: the well-known things she has outgrown as small holograms in front of you, shrunk the way she sees them (press again to switch off; None = off).");
             HoloKey = Config.Bind("HUD", "HoloTapeKey", KeyCode.H, "Key that switches the holographic measuring tape on and off (None = settings only).");
             LevelReportOn = Config.Bind("HUD", "LevelReport", true, "When the mission is complete, a report in the middle of the screen: how big she grew, her steps, stomps, jumps and strongest quake, how far you walked, the coldest and hottest you felt.");
             Mushrooms = Config.Bind("Feel", "Mushrooms", true, "Hold one of the game's (rare) mushrooms and press Use to eat it: the world shimmers in rainbow colours for 90 s and the cold cannot touch you meanwhile.");
@@ -94,8 +102,10 @@ namespace RealityCheck
             AkipoBust = Range("Bodies", "AkipoBustKg", 1.1f, 0.1f, 5f, "Weight of one breast in kg at natural size (anime proportions).");
             RedBust = Range("Bodies", "RedTwinBustKg", 2.5f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
             BlueBust = Range("Bodies", "BlueTwinBustKg", 2.5f, 0.1f, 5f, "Weight of one breast in kg at natural size.");
-            PlayerHeight = Range("Bodies", "PlayerHeight", 1.75f, 1.3f, 2.2f, "Your height in metres (the comparison reference).");
+            PlayerHeight = Range("Bodies", "PlayerHeight", 1.70f, 1.3f, 2.2f, "Your height in metres (the comparison reference). The game's player is 1.70 m (eyes 1.58 m up).");
+            CameraFollowsHeight = Config.Bind("Bodies", "CameraFollowsHeight", false, "Move your camera to the eye height of PlayerHeight (the game's player is 1.70 m). Only the view moves: your body and collisions stay the game's.");
             PlayerMass = Range("Bodies", "PlayerMass", 75f, 35f, 160f, "Your weight in kg.");
+            QuakeWaveSpeed = Range("Feel", "QuakeWaveSpeed", 1500f, 300f, 6000f, "How fast her step's ground wave travels, m/s (loose soil ~300, packed ground ~1500, solid rock ~3000-6000).");
 
             Config.SettingChanged += (_, __) => { HudPanel.Invalidate(); HudPatch.Clear(); };
             // Own host object: the BepInEx manager object does not get Update calls in this game.
@@ -111,6 +121,8 @@ namespace RealityCheck
             host.AddComponent<BodyProbe>();   // debug (off by default): F8 writes her measured proportions to the log
             host.AddComponent<LevelReport>();
             host.AddComponent<HoloScale>();
+            host.AddComponent<HoloTable>();
+            host.AddComponent<Lineup>();
             new Harmony(Guid).PatchAll(typeof(Plugin).Assembly);
             Log.LogInfo($"{Name} {Version} loaded");
         }
@@ -118,12 +130,13 @@ namespace RealityCheck
         private ConfigEntry<float> Range(string section, string key, float def, float min, float max, string desc) =>
             Config.Bind(section, key, def, new ConfigDescription(desc, new AcceptableValueRange<float>(min, max)));
 
-        internal static (float height, float mass, string name) BodyOf(CharacterType c) => c switch
+        // feet measured on the bare models with the F9 line-up (2026-12-21): length / height, width / length
+        internal static (float height, float mass, string name, double footL, double footW) BodyOf(CharacterType c) => c switch
         {
             // her body plus what she wears now (outfit, skirt, shoes)
-            CharacterType.RedTwin => (RedHeight.Value, RedMass.Value + Clothes.Kg(c), "Solana"),
-            CharacterType.BlueTwin => (BlueHeight.Value, BlueMass.Value + Clothes.Kg(c), "Selena"),
-            _ => (AkipoHeight.Value, AkipoMass.Value + Clothes.Kg(c), "Akipo"),
+            CharacterType.RedTwin => (RedHeight.Value, RedMass.Value + Clothes.Kg(c), "Solana", 0.120, 0.41),
+            CharacterType.BlueTwin => (BlueHeight.Value, BlueMass.Value + Clothes.Kg(c), "Selena", 0.120, 0.41),
+            _ => (AkipoHeight.Value, AkipoMass.Value + Clothes.Kg(c), "Akipo", 0.129, 0.38),
         };
 
         internal static float BustOf(string name) =>
@@ -149,19 +162,24 @@ namespace RealityCheck
         internal static float HeightOf(Giantess g)
         {
             float h = LootZoneManager.Instance != null ? g.GetScaleInMeters : g.scale * 30f;
+            if (SizeDisplay.Value == SizeShown.Real) h *= (float)TrueScale.Ratio(g);
             return float.IsNaN(h) || h < 0.01f ? 0.01f : h;   // never 0: spawning or not yet scaled
         }
 
-        /// <summary>Game metres per Unity unit, from the first giantess's head height (0 if none).</summary>
+        /// <summary>Metres (as this mod shows them) per Unity unit: exactly 1 with real heights (the world is built in
+        /// metres), else the game's metre, about 1.6 (0 if there is no giantess to measure).</summary>
         internal static double MetresPerUnit()
         {
-            foreach (var g in PausePanel.Giantesses())
-            {
-                if (g.headTransform == null) continue;
-                float units = g.headTransform.position.y - g.transform.position.y;
-                if (units > 0.01f) return HeightOf(g) * 0.93 / units;
-            }
+            if (SizeDisplay.Value == SizeShown.Real) return 1;
+            foreach (var g in PausePanel.Giantesses()) { double r = TrueScale.Ratio(g); if (r > 0) return 1 / r; }
             return 0;
+        }
+
+        /// <summary>Her real height in metres (= units), whatever the display setting.</summary>
+        internal static double RealHeightOf(Giantess g)
+        {
+            float h = LootZoneManager.Instance != null ? g.GetScaleInMeters : g.scale * 30f;
+            return h * TrueScale.Ratio(g);
         }
 
         internal static CharacterType CharacterOf(Giantess g)

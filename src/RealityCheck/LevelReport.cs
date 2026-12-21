@@ -17,7 +17,7 @@ namespace RealityCheck
     {
         private class Her
         {
-            public double startH, maxH, maxMass, walked, maxQuake, highestJump;
+            public double natH, walkedNat, startH, maxH, maxMass, walked, maxQuake, highestJump;
             public int steps, stomps, jumps;
             public Vector3 lastPos; public bool hasPos;
         }
@@ -64,9 +64,9 @@ namespace RealityCheck
             foreach (var g in PausePanel.Giantesses())
             {
                 var body = Plugin.BodyOf(Plugin.CharacterOf(g));
-                var st = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g));
+                var st = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g), body.footL, body.footW);
                 if (st.Height <= 0) continue;
-                if (!hers.TryGetValue(body.name, out var h)) hers[body.name] = h = new Her { startH = st.Height };
+                if (!hers.TryGetValue(body.name, out var h)) hers[body.name] = h = new Her { startH = st.Height, natH = body.height };
                 h.maxH = Math.Max(h.maxH, st.Height);
                 h.maxMass = Math.Max(h.maxMass, st.Mass);
                 Vector3 p = g.transform.position;
@@ -74,7 +74,7 @@ namespace RealityCheck
                 {
                     Vector3 d = p - h.lastPos; d.y = 0;
                     double m = d.magnitude * mpu;
-                    if (m < 0.5 * st.Height) h.walked += m;   // a jump across the map (respawn) does not count
+                    if (m < 0.5 * st.Height) { h.walked += m; h.walkedNat += m * h.natH / st.Height; }   // also in her own scale, at the size she had then   // a jump across the map (respawn) does not count
                 }
                 h.lastPos = p; h.hasPos = true;
             }
@@ -100,7 +100,7 @@ namespace RealityCheck
             if (!hers.TryGetValue(body.name, out var h)) return;
             h.steps++;
             if (stomp) h.stomps++;
-            var st = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g));
+            var st = SizeStats.Compute(body.height, body.mass, Plugin.HeightOf(g), body.footL, body.footW);
             h.maxQuake = Math.Max(h.maxQuake, st.StepMagnitude);
         }
 
@@ -157,13 +157,13 @@ namespace RealityCheck
             scaler.matchWidthOrHeight = 0.5f;
             TMP_Text font = null;
             foreach (var t in Resources.FindObjectsOfTypeAll<TextMeshProUGUI>()) if (t != null && t.font != null) { font = t; break; }
-            // the middle third: the mission title sits above, her lines and the counters below
-            (root, text) = Ui.CreatePanel(canvas, font, new Vector2(0.27f, 0.36f), new Vector2(0.73f, 0.64f), "Report", 24);
+            // the free space at the top: the mission title and its button sit in the middle, her lines below
+            (root, text) = Ui.CreatePanel(canvas, font, new Vector2(0.16f, 0.68f), new Vector2(0.84f, 0.94f), "Report", 24);
             text.alignment = TextAlignmentOptions.Center;
             group = root.AddComponent<CanvasGroup>();
             group.interactable = false; group.blocksRaycasts = false;
             var bg = root.GetComponent<UnityEngine.UI.Image>();
-            bg.color = new Color(0f, 0.035f, 0.07f, 0.82f);
+            bg.color = new Color(0f, 0.035f, 0.07f, 0.97f);   // the game's menu navy; less opaque lets the grey frame show through
         }
 
         private const string Dim = "#B8C4D0", Head = "#FFD27A";
@@ -187,7 +187,9 @@ namespace RealityCheck
                 if (h.steps > 0) line.Add($"{Fmt.Round(h.steps)} steps");
                 if (h.stomps > 0) line.Add($"{h.stomps} stomps");
                 if (h.maxQuake > 0) line.Add($"strongest M {h.maxQuake:0.0}");
-                if (h.walked > 0.5) line.Add($"walked {Fmt.Length(h.walked, u)}");
+                // what her walk felt like to her: each stretch scaled down by the size she had while walking it
+                if (h.walked > 0.5) line.Add($"walked {Fmt.Length(h.walked, u)}" +
+                    (h.walkedNat > 1 ? $" (to her a {Fmt.Length(h.walkedNat, u)} stroll)" : ""));
                 if (h.jumps > 0) line.Add($"{h.jumps} jumps, highest {Fmt.Length(h.highestJump, u)}");
                 if (line.Count > 0) sb.AppendLine($"<color={Dim}>{string.Join(" · ", line)}</color>");
             }
