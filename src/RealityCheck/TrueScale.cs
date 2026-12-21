@@ -15,6 +15,7 @@ namespace RealityCheck
         // per character: the model is the same in every level, so it is measured once a session
         private static readonly Dictionary<CharacterType, float> unitsPerScale = new Dictionary<CharacterType, float>();
         private static readonly Dictionary<CharacterType, float> retryAt = new Dictionary<CharacterType, float>();
+        private static readonly Dictionary<CharacterType, float> firstTry = new Dictionary<CharacterType, float>();
         private static readonly List<Vector3> verts = new List<Vector3>();
 
         internal static bool Skip(string n)
@@ -51,7 +52,18 @@ namespace RealityCheck
                 verts.Clear();
                 if (hi > lo) u = (hi - lo) / sc;
             }
-            if (u <= 0) { retryAt[who] = Time.unscaledTime + 2f; return 0; }   // spawning or hidden: measure again later
+            // While she grows her model lags behind the game's scale number, so one reading can be far off
+            // (11 instead of 18.7 was seen). Keep it only when plausible and when a second reading 1 s later agrees.
+            bool sane = u > 14f && u < 24f;
+            bool agrees = sane && firstTry.TryGetValue(who, out var f0) && Mathf.Abs(u - f0) < 0.02f * u;
+            if (!agrees)
+            {
+                if (sane) firstTry[who] = u; else firstTry.Remove(who);
+                retryAt[who] = Time.unscaledTime + 1f;
+                if (Plugin.Debug && u > 0) Plugin.Log.LogInfo($"[TrueScale] {Plugin.BodyOf(who).name}: reading {u:0.##} not kept yet");
+                return 0;
+            }
+            firstTry.Remove(who);
             unitsPerScale[who] = u;
             if (Plugin.Debug) Plugin.Log.LogInfo($"[TrueScale] {Plugin.BodyOf(who).name}: {u:0.##} m per scale unit (the game counts {GameMetresPerScale():0.#})");
             return u;
