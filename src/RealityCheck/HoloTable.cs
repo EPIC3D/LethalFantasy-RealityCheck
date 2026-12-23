@@ -7,7 +7,7 @@ namespace RealityCheck
     /// <summary>
     /// "You at her size": the well-known things she has outgrown, projected as small wire holograms in a
     /// row in front of you, shrunk by her size factor. A house as she sees it, Big Ben as she sees it …
-    /// with you standing in for her. Rebuilt every few seconds while it is on (her size changes).
+    /// with you standing in for her. Rebuilt when her size, yours, her shoes or a setting changes.
     /// </summary>
     internal class HoloTable : MonoBehaviour
     {
@@ -101,7 +101,15 @@ namespace RealityCheck
                         nextBuild = 0;   // laid out afresh where you ended up, the way you look now
                     }
                 }
-                if (Time.unscaledTime >= nextBuild) { nextBuild = Time.unscaledTime + 3f; Build(); }
+                if (Time.unscaledTime >= nextBuild)
+                {
+                    // laid out again only when asked to (nextBuild = 0) or when something it shows has changed
+                    bool asked = nextBuild <= 0;
+                    nextBuild = Time.unscaledTime + 1f;
+                    var g0 = Nearest();
+                    var now = Shown(g0);
+                    if (asked || !now.Equals(shown)) { shown = now; Build(g0); }
+                }
                 // on switching on, everything grows up out of the ground
                 float g = Mathf.Clamp01((Time.unscaledTime - growStart) / 0.7f);
                 g = 1f - (1f - g) * (1f - g) * (1f - g);
@@ -268,17 +276,33 @@ namespace RealityCheck
         private static bool Skip(string n) => n != HoloModels.Airliner && (n.Contains("Pyramid") || n.Contains("height") || n.Contains("layer") || n.Contains("balloon") || n.Contains("skydive") || n.Contains("stratosphere") || n.Contains("space"));
         private static string Caption(string n, bool next) => (next ? "Next: " : "") + char.ToUpperInvariant(n[0]) + n.Substring(1);
 
-        private void Build()
+        private (Giantess, double, double, float, string, WeightUnits, bool) shown;
+
+        /// <summary>All that the table depends on: who, her height and body, your size, her shoes, the settings.</summary>
+        private static (Giantess, double, double, float, string, WeightUnits, bool) Shown(Giantess g)
         {
-            if (root == null) Make();
-            root.transform.position = anchor;   // laid out at full size around the anchor; Update then scales it to you
-            root.transform.localScale = Vector3.one;
+            if (g == null) return default;
+            var body = Plugin.BodyOf(Plugin.CharacterOf(g));
+            return (g, System.Math.Round(System.Math.Log(Plugin.RealHeightOf(g)) * 500), body.height * 1000 + body.mass, (float)Plugin.PlayerScale(),   // her height in steps of 0.2%
+                Footwear.LiftNote(g), Plugin.Units.Value, Plugin.HoloThrowOn.Value);
+        }
+
+        private Giantess Nearest()
+        {
             Giantess g = null; float best = float.MaxValue;
             foreach (var x in PausePanel.Giantesses())
             {
                 float d = (x.transform.position - anchor).sqrMagnitude;
                 if (d < best) { best = d; g = x; }
             }
+            return g;
+        }
+
+        private void Build(Giantess g)
+        {
+            if (root == null) Make();
+            root.transform.position = anchor;   // laid out at full size around the anchor; Update then scales it to you
+            root.transform.localScale = Vector3.one;
             v.Clear(); c.Clear(); idx.Clear(); faces.Clear();
             if (disc != null) disc.SetActive(false);
             if (earth != null) earth.SetActive(false);
