@@ -205,6 +205,7 @@ src/RealityCheck/Ui.cs          Panels, tooltips (HoverTip.cs), game hooks
 src/LFModMenu/                  MODS settings tab and the Plugins: line
 docs/MODMENU_INTEGRATION.md     How other mods show up in the MODS tab
 docs/SCIENCE.md                 Calculations, limits and sources
+docs/ARCHITECTURE.md            Code structure, with diagrams
 ```
 
 ## Notes
