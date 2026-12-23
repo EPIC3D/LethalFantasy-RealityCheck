@@ -18,8 +18,8 @@ namespace RealityCheck
         }
 
         /// <summary>
-        /// Her standing height in units for scale 1. Fixed numbers, measured on the upright models (beta 1.0.3, docs/SCALE_SURVEY.md):
-        /// measuring in the game caught her leaning, sitting or being lifted (11.5 … 19.4 instead of 18.7).
+        /// Her standing height in units for scale 1. Fixed numbers, measured on the whole barefoot models with F9 (beta 1.0.3, docs/SCALE_SURVEY.md):
+        /// measuring in the game depended on her footwear: with heels the legs or feet belong to the shoe and were left out (11.5 instead of 19.35).
         /// </summary>
         internal static float UnitsPerScale(Giantess g)
         {
@@ -27,7 +27,7 @@ namespace RealityCheck
             {
                 case CharacterType.RedTwin: return 18.3f;
                 case CharacterType.BlueTwin: return 18.35f;
-                default: return 18.7f;
+                default: return 19.35f;
             }
         }
 

@@ -31,6 +31,31 @@ namespace RealityCheck
 
         private static bool Skip(string n) => TrueScale.Skip(n);
 
+        /// <summary>The parts of her current footwear and the skin that goes with it, and her barefoot ones (switched off in the game).</summary>
+        private static void Barefoot(Giantess g, out HashSet<SkinnedMeshRenderer> off, out HashSet<SkinnedMeshRenderer> bare)
+        {
+            off = new HashSet<SkinnedMeshRenderer>(); bare = new HashSet<SkinnedMeshRenderer>();
+            void Add(HashSet<SkinnedMeshRenderer> to, GameObject[] from)
+            {
+                if (from == null) return;
+                foreach (var o in from) if (o != null) foreach (var r in o.GetComponentsInChildren<SkinnedMeshRenderer>(true)) to.Add(r);
+            }
+            try
+            {
+                var v = g.variation;
+                if (v.currentShoeVariation == null || v.currentShoeVariation.shoeType == ShoeType.Bare) return;
+                ShoeVariation shoe = null; SkinVariation skin = null;
+                foreach (var x in v.shoeVariations) if (x.shoeType == ShoeType.Bare) { shoe = x; break; }
+                if (v.currentSkinVariation != null && v.currentSkinVariation.VerifyItem(ShoeType.Bare)) skin = v.currentSkinVariation;
+                else foreach (var x in v.skinVariations) if (x.VerifyItem(ShoeType.Bare) && (skin == null || x.skinType == SkinType.Bare)) skin = x;
+                if (shoe == null || skin == null) return;
+                Add(bare, shoe.renderers); Add(bare, skin.GetItem(ShoeType.Bare).renderers);
+                Add(off, v.currentShoeVariation.renderers); Add(off, v.currentSkinVariationItem?.renderers);
+                off.ExceptWith(bare);   // worn either way
+            }
+            catch (System.Exception e) { off.Clear(); bare.Clear(); Plugin.Log.LogWarning("[Lineup] barefoot: " + e.Message); }
+        }
+
         private void Build()
         {
             var me = PlayerDriver.LocalPlayer; var cam = Camera.main;
@@ -53,10 +78,13 @@ namespace RealityCheck
                 var copy = new GameObject("Lineup_" + body.name);
                 copy.transform.SetPositionAndRotation(g.transform.position, g.transform.rotation);
                 int parts = 0;
-                foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>())
+                // barefoot: her shoes and the legs that go with them (tiptoe, or no feet at all) off, her bare ones on
+                Barefoot(g, out var off, out var bare);
+                foreach (var r in g.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    if (!r.enabled || !r.gameObject.activeInHierarchy || r.sharedMesh == null) continue;
-                    if (Skip(r.name) || Skip(r.transform.parent != null ? r.transform.parent.name : "")) { if (Plugin.Debug) Plugin.Log.LogInfo($"[Lineup] {body.name}: left off '{r.name}'"); continue; }
+                    if (r.sharedMesh == null || off.Contains(r)) continue;
+                    if (!bare.Contains(r) && (!r.enabled || !r.gameObject.activeInHierarchy)) continue;
+                    if (!bare.Contains(r) && (Skip(r.name) || Skip(r.transform.parent != null ? r.transform.parent.name : ""))) { if (Plugin.Debug) Plugin.Log.LogInfo($"[Lineup] {body.name}: left off '{r.name}'"); continue; }
                     // the model's rest pose (standing), not whatever she is doing now (the twins sit in the lobby)
                     var part = new GameObject(r.name);
                     part.transform.SetParent(copy.transform, false);
@@ -80,13 +108,16 @@ namespace RealityCheck
                         if (!any) { bb = new Bounds(w3, Vector3.zero); any = true; } else bb.Encapsulate(w3);
                     }
                 }
-                float hU = bb.size.y;
-                if (hU < 0.01f) { Destroy(copy); continue; }
+                float hU = TrueScale.UnitsPerScale(g) * g.scale;   // not from the copy: a part may be missing
+                if (hU < 0.01f || bb.size.y < 0.01f) { Destroy(copy); continue; }
+                bool whole = Mathf.Abs(bb.size.y / hU - 1f) < 0.05f;
+                float floor = whole ? bb.min.y : bb.max.y - hU;    // her soles; if they are missing, from the crown down
+                if (Plugin.Debug) Plugin.Log.LogInfo($"[Lineup] {body.name}: copy {bb.size.y / g.scale:0.00} m per scale unit, fixed {TrueScale.UnitsPerScale(g):0.00}, {bare.Count} bare parts");
                 float f = (float)body.height / hU;
                 // her bare feet, measured: the vertices up to the ankles (4.5% of her height), each foot on its side
                 Vector3 hf = Vector3.ProjectOnPlane(g.transform.forward, Vector3.up).normalized, hr = Vector3.Cross(Vector3.up, hf);
                 float[] lo = { float.MaxValue, float.MaxValue }, hi = { float.MinValue, float.MinValue }, wl = { float.MaxValue, float.MaxValue }, wh = { float.MinValue, float.MinValue };
-                float ankle = bb.min.y + 0.045f * hU;
+                float ankle = floor + 0.045f * hU;
                 foreach (var mf in copy.GetComponentsInChildren<MeshFilter>())
                 {
                     var mtx = mf.transform.localToWorldMatrix;
@@ -102,14 +133,14 @@ namespace RealityCheck
                     }
                 }
                 float footL = 0, footW = 0;
-                for (int q = 0; q < 2; q++) if (hi[q] > lo[q]) { footL = Mathf.Max(footL, (hi[q] - lo[q]) * f); footW = Mathf.Max(footW, (wh[q] - wl[q]) * f); }
+                if (whole) for (int q = 0; q < 2; q++) if (hi[q] > lo[q]) { footL = Mathf.Max(footL, (hi[q] - lo[q]) * f); footW = Mathf.Max(footW, (wh[q] - wl[q]) * f); }
                 if (footL > 0)
                     if (Plugin.Debug) Plugin.Log.LogInfo($"[Lineup] {body.name}: foot {footL * 100:0.0} cm long, {footW * 100:0.0} cm wide = {footL / body.height:0.000} of her height (the mod uses {body.footL:0.000}), width/length {footW / footL:0.00}");
                 copy.transform.SetParent(root.transform, true);
                 // feet onto the ground beside you: move so her lowest point is the origin, then scale and place
                 var pivot = new GameObject("Lineup_" + body.name + "_pivot");
                 pivot.transform.SetParent(root.transform, false);
-                pivot.transform.SetPositionAndRotation(new Vector3(bb.center.x, bb.min.y, bb.center.z), g.transform.rotation);
+                pivot.transform.SetPositionAndRotation(new Vector3(bb.center.x, floor, bb.center.z), g.transform.rotation);
                 copy.transform.SetParent(pivot.transform, true);
                 float w = 0.6f;
                 pivot.transform.localScale = Vector3.one * f;
