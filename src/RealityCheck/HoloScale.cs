@@ -21,6 +21,7 @@ namespace RealityCheck
         private Material mat;
         private Giantess target;
         private float pickAt;
+        private readonly HoloBuilding building = new HoloBuilding();
 
         private void Update()
         {
@@ -206,6 +207,12 @@ namespace RealityCheck
             li = FootRing(g, st, mpu, hu, size, w, c, cam, u, li);
             li = GroundLine(g, feet, mpu, hu, w, c, cam, u, li);
             li = PartReadout(g, st, who, mpu, hu, size, w, cPart, cam, u, li);
+            if (!Plugin.HoloBuildingOn.Value || !HoloTable.Active) building.Hide();
+            else if (building.Draw(root.transform, mat, cam, feet, hu, hm, mpu, c))
+            {
+                float bs = Mathf.Max(Vector3.Distance(cam.transform.position, building.Top) * 0.022f, 0.015f * hu);
+                Place(Label(li++), building.Top + Vector3.up * bs, right, w, bs, $"{Cap(building.Name)} <alpha=#AA>{Fmt.Length(building.Metres, u)}", c, cam);
+            }
             for (int i = li; i < labels.Count; i++) if (labels[i].gameObject.activeSelf) labels[i].gameObject.SetActive(false);
         }
 

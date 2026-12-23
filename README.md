@@ -145,7 +145,7 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
     interval; the staring meter (`StaringMeter`, `StareZoomStrength`,
     `StareDialogue`, `StareGrowth`) and the reset switches
     (`ResetAchievements`, `ResetStaringStats`); the measuring tape (`HoloTape`,
-    `HoloTapeKey`), you at her size (`HoloTableKey`), the line-up
+    `HoloTapeKey`), a real-size building beside her (`HoloTapeBuilding`), you at her size (`HoloTableKey`), the line-up
     (`LineupKey`) and the level report (`LevelReport`)
   - `[General] Heights` – Real (default), GameAndReal or Game
   - `[PausePanel] Show`, `SizeTape`
@@ -192,6 +192,8 @@ src/RealityCheck/FeelPanel.cs   Bottom-left: how you feel
 src/RealityCheck/Climate.cs     Air temperature per map, time and environment
 src/RealityCheck/Wind.cs        Wind from her movement and breath, her warmth
 src/RealityCheck/HoloScale.cs   Holographic measuring tape
+src/RealityCheck/HoloBuilding.cs Real-size building beside her
+src/RealityCheck/HoloTable.cs   You at her size (its shapes: HoloModels.cs)
 src/RealityCheck/LevelReport.cs Mission report
 src/RealityCheck/Clothes.cs     Weight of her outfit and shoes
 src/RealityCheck/HudPatch.cs    Weight on the size bar
@@ -206,6 +208,12 @@ docs/SCIENCE.md                 Calculations, limits and sources
 - This is an unofficial fan mod and is not affiliated with the LethalFantasy developers.
 - No game content is included or redistributed: no game, Unity, BepInEx or
   Harmony binaries, no game art, audio or text.
+
+## Data
+
+The mountains of "you at her size" are cut from public-domain elevation data:
+NASA SRTM and ASTER GDEM (a product of METI and NASA), and 3DEP data courtesy of
+the U.S. Geological Survey.
 
 ## License
 

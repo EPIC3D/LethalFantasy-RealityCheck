@@ -16,6 +16,8 @@ namespace RealityCheck
         private static readonly Color NextCol = new Color(1f, 0.8f, 0.35f, 1f);   // the next thing she will outgrow: gold
         private static Color Wire = WireBase;
         private static readonly Color SoleCol = new Color(1f, 0.45f, 0.75f, 1f);   // her foot: pink, apart from the cyan examples
+        private const double LowFrom = 1000, LowTo = 2000, HighFrom = 8000, HighTo = 12000;   // cloud layers, metres
+        private static readonly Color CloudCol = new Color(0.9f, 0.96f, 1f, 0.6f);
         private static readonly Color TapeCol = new Color(1f, 0.85f, 0.3f, 1f);
         private float thick;   // extra parallel strokes make the 1-pixel lines bolder
         private static readonly Color Floor = new Color(0.35f, 0.85f, 1f, 0.3f);
@@ -25,12 +27,16 @@ namespace RealityCheck
         private TMP_FontAsset font;
         private readonly List<TextMeshPro> labels = new List<TextMeshPro>();
         private Vector3 anchor, fwd, side;
-        private bool on;
+        private static bool on;
+        /// <summary>Switched on right now (the big tape then adds its real-size building).</summary>
+        internal static bool Active => on;
         private int scene = -1;
-        private float nextBuild, growStart = -10f;
+        private float nextBuild, growStart = -10f, followUntil;
         private readonly List<Vector3> v = new List<Vector3>();
         private readonly List<Color> c = new List<Color>();
         private readonly List<int> idx = new List<int>();
+        private readonly List<int> faces = new List<int>();
+        private float scale = 1f;   // your own size: shrunk (shrink house, enchantments) the whole table shrinks with you
 
         private void Update()
         {
@@ -44,10 +50,10 @@ namespace RealityCheck
                     {
                         // laid out where you stand, facing the way you look
                         anchor = pl.transform.position;
-                        fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
-                        if (fwd.sqrMagnitude < 0.5f) fwd = Vector3.forward;
-                        side = Vector3.Cross(Vector3.up, fwd);
+                        Face(cam);
+                        followUntil = 0;
                         nextBuild = 0;
+                        scale = (float)Plugin.PlayerScale();
                         growStart = Time.unscaledTime;
                         // fonts belong to scenes: a font found in the lobby is gone in a mission, so start the labels afresh
                         foreach (var l in labels) if (l != null) Destroy(l.gameObject);
@@ -59,13 +65,39 @@ namespace RealityCheck
                 if (sc != scene) { scene = sc; on = false; }   // laid out in another scene: its spot and fonts are gone
                 if (!on || PlayerDriver.LocalPlayer == null) { Show(false); return; }
                 Show(true);   // first: a TextMeshPro added under an inactive parent never wakes up and fails on its font
+                float ps = (float)Plugin.PlayerScale();
+                if (Mathf.Abs(ps - scale) > 0.002f * scale)
+                {
+                    // you are changing size: the table keeps its size to you
+                    scale = ps;
+                    followUntil = Time.unscaledTime + 1.5f;
+                }
+                if (followUntil > 0)
+                {
+                    // and comes along, also a little after: the shrink house pushes you in through its door once you are small
+                    anchor = PlayerDriver.LocalPlayer.transform.position;
+                    if (Time.unscaledTime >= followUntil)
+                    {
+                        followUntil = 0;
+                        if (Camera.main != null) Face(Camera.main);
+                        nextBuild = 0;   // laid out afresh where you ended up, the way you look now
+                    }
+                }
                 if (Time.unscaledTime >= nextBuild) { nextBuild = Time.unscaledTime + 3f; Build(); }
                 // on switching on, everything grows up out of the ground
                 float g = Mathf.Clamp01((Time.unscaledTime - growStart) / 0.7f);
                 g = 1f - (1f - g) * (1f - g) * (1f - g);
-                root.transform.localScale = new Vector3(1f, Mathf.Max(0.001f, g), 1f);
+                root.transform.position = anchor;
+                root.transform.localScale = new Vector3(scale, scale * Mathf.Max(0.001f, g), scale);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("[HoloTable] " + e); on = false; Show(false); }
+        }
+
+        private void Face(Camera cam)
+        {
+            fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
+            if (fwd.sqrMagnitude < 0.5f) fwd = Vector3.forward;
+            side = Vector3.Cross(Vector3.up, fwd);
         }
 
         private void Show(bool s) { if (root != null && root.activeSelf != s) root.SetActive(s); }
@@ -74,13 +106,13 @@ namespace RealityCheck
         {
             root = new GameObject("RealityCheck_HoloTable");
             DontDestroyOnLoad(root);
-            mesh = new Mesh { name = "HoloTable" };
+            mesh = new Mesh { name = "HoloTable", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             root.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = root.AddComponent<MeshRenderer>();
             var sh = Shader.Find("UI/Default") ?? Shader.Find("Sprites/Default");
             var mat = new Material(sh) { name = "RealityCheck_HoloTable", renderQueue = 4000 };
             mat.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);   // drawn over grass and ground
-            mr.sharedMaterial = mat;
+            mr.sharedMaterials = new[] { mat, mat };   // see-through faces, then the lines
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
         }
@@ -118,19 +150,22 @@ namespace RealityCheck
             return l;
         }
 
-        // the things that are not objects you could stand next to
-        private static bool Skip(string n) => n.Contains("height") || n.Contains("layer") || n.Contains("balloon") || n.Contains("skydive") || n.Contains("stratosphere") || n.Contains("space");
+        // the things that are not objects you could stand next to, and the Great Pyramid: far wider than tall, it would bury the row
+        private static bool Skip(string n) => n != HoloModels.Airliner && (n.Contains("Pyramid") || n.Contains("height") || n.Contains("layer") || n.Contains("balloon") || n.Contains("skydive") || n.Contains("stratosphere") || n.Contains("space"));
+        private static string Caption(string n, bool next) => (next ? "Next: " : "") + char.ToUpperInvariant(n[0]) + n.Substring(1);
 
         private void Build()
         {
             if (root == null) Make();
+            root.transform.position = anchor;   // laid out at full size around the anchor; Update then scales it to you
+            root.transform.localScale = Vector3.one;
             Giantess g = null; float best = float.MaxValue;
             foreach (var x in PausePanel.Giantesses())
             {
                 float d = (x.transform.position - anchor).sqrMagnitude;
                 if (d < best) { best = d; g = x; }
             }
-            v.Clear(); c.Clear(); idx.Clear();
+            v.Clear(); c.Clear(); idx.Clear(); faces.Clear();
             int li = 0;
             if (g != null)
             {
@@ -139,7 +174,7 @@ namespace RealityCheck
                 // about 1.6× larger, so her true height comes from TrueScale.
                 double mpu = 1;
                 double hm = Plugin.RealHeightOf(g);   // standing height from her mesh, whatever she is doing
-                double k = System.Math.Max(1, hm / body.height);
+                double k = System.Math.Max(1e-4, hm / body.height);   // below 1 when she is tiny (shrunk along with you): things tower over her
                 var u = Plugin.Units.Value;
 
                 // the biggest things she has outgrown, each at most about half the size of the one before
@@ -149,7 +184,8 @@ namespace RealityCheck
                 {
                     var (m, en) = hs[i];
                     if (Skip(en) || m > hm * 1.02 || m / k < 0.05) continue;   // under ~5 cm at her size: a dot, not worth a label
-                    if (pick.Count > 0 && pick[pick.Count - 1].m / m < 1.8) continue;
+                    // the plane hangs in the air: it does not push out the mountain next to it
+                    if (pick.Count > 0 && pick[pick.Count - 1].en != HoloModels.Airliner && pick[pick.Count - 1].m / m < 1.8) continue;
                     pick.Add((m, en));
                 }
                 pick.Reverse();   // small on the left, big on the right
@@ -157,9 +193,12 @@ namespace RealityCheck
                 string nextEn = null;
                 foreach (var (m, en) in hs)
                     if (!Skip(en) && m > hm * 1.02) { pick.Add((m, en)); nextEn = en; break; }
-                // you first, at your own size: to her you are that small
+                // you first, at the size you are now: to her you are that small, or just as tall as ever when you shrank together
                 pick.RemoveAll(p => p.en.Contains("adult"));
-                pick.Insert(0, (YouHeight, "you"));
+                pick.Insert(0, (YouHeight * Plugin.PlayerScale(), "you"));
+                // when she is tiny and you are not, you would stand 17 m tall: then the whole row is a smaller model of it
+                double biggest = 0; foreach (var p in pick) biggest = System.Math.Max(biggest, p.m / k);
+                double fit = System.Math.Max(1, biggest / 5.5), kd = k * fit;
                 // in a row in front of you, two metres away, each standing on its own spot
                 float Unit(double metres) => (float)(metres / mpu);
                 float x0 = 0;
@@ -167,7 +206,7 @@ namespace RealityCheck
                 var spots = new List<(float x, float w, float h, string en, double m)>();
                 foreach (var (m, en) in pick)
                 {
-                    float h = Unit(m / k), w = h * Width(en);
+                    float h = Unit(m / kd), w = h * Width(en);
                     float fs0 = Mathf.Clamp(h * 0.12f, Unit(0.09), Unit(0.6));
                     float slot = Mathf.Max(w, (en.Length + (en == nextEn ? 6 : 0)) * 0.6f * fs0, Unit(0.15));   // the name lies flat under it: keep names apart
                     spots.Add((x0 + slot / 2, w, h, en, m));
@@ -176,7 +215,7 @@ namespace RealityCheck
                 thick = Unit(0.004);
                 float tall = 0, top = 0; foreach (var s in spots) { tall = Mathf.Max(tall, s.h); top = Mathf.Max(top, s.h + 2.6f * Mathf.Clamp(s.h * 0.12f, Unit(0.09), Unit(0.6))); }
                 double realFoot = body.footL * hm;
-                float fl = Unit(realFoot / k);
+                float fl = Unit(realFoot / kd);
                 Quaternion flat = Quaternion.LookRotation(Vector3.down, fwd);   // lying on the ground, read from where you stood
                 float lift = Unit(0.003);
                 float maxFront = 0;
@@ -191,11 +230,12 @@ namespace RealityCheck
                     var l = Label(li++);
                     float fs = Mathf.Clamp(s.h * 0.12f, Unit(0.09), Unit(0.6));
                     l.transform.localScale = Vector3.one * fs;   // fontSize 10 is about one unit tall
-                    float front = Mathf.Max(s.w / 2, fl * 0.55f) + fs * 0.3f;
+                    var md = HoloModels.For(s.en);
+                    float front = Mathf.Max(md != null ? md.depth * s.h / 2 : s.w / 2, fl * 0.55f) + fs * 0.3f;
                     l.transform.position = basePos - fwd * front + Vector3.up * lift;
                     l.transform.rotation = flat;
                     maxFront = Mathf.Max(maxFront, front + fs * 2.2f);
-                    l.text = (isNext ? "Next: " : "") + char.ToUpperInvariant(s.en[0]) + s.en.Substring(1);
+                    l.text = Caption(s.en, isNext);
                     l.color = s.en == "you" ? Color.white : isNext ? NextCol : Wire;
                 }
                 // her own sole under every example: to her it is just her foot
@@ -203,7 +243,7 @@ namespace RealityCheck
                 {
                     float ffs = Mathf.Clamp(fl * 0.12f, Unit(0.09), Unit(0.3));
                     foreach (var sp in spots)
-                        if (!IsMountain(sp.en)) Sole1(start + side * sp.x + Vector3.up * 0.02f, fl, false);   // a mountain is drawn far too narrow: her sole would mislead there
+                        Sole1(start + side * sp.x + Vector3.up * 0.02f, fl, false);
                     var fl2 = Label(li++);
                     fl2.transform.localScale = Vector3.one * ffs;
                     fl2.transform.position = start + side * spots[0].x - side * (fl * 0.6f + ffs * 4f) + fwd * (ffs * 0.9f) + Vector3.up * lift;
@@ -213,7 +253,8 @@ namespace RealityCheck
 
 
                 }
-                // a measuring tape at the left end, in true metres of this world: 0–2 m, a tick every 10 cm
+                // a measuring tape at the left end, in metres at your size: 0–2 m, a tick every 10 cm; it would lie beside a model
+                if (fit <= 1)
                 {
                     Vector3 t0 = start - side * (gap * 1.5f) + Vector3.up * 0.0f;
                     Line(t0, t0 + Vector3.up * Unit(2), TapeCol);
@@ -230,6 +271,32 @@ namespace RealityCheck
                         tl.color = TapeCol;
                     }
                 }
+                // the clouds she has her head in or above; at this size your eyes are at the height of hers
+                if (hm >= LowFrom) Clouds(HoloModels.Cumulus, "Low clouds", LowFrom, LowTo);
+                if (hm >= HighFrom) Clouds(HoloModels.Cirrus, "Cirrus clouds", HighFrom, HighTo);
+                void Clouds(string kind, string name, double from, double to)
+                {
+                    float y = Unit(from / kd), h = Unit((to - from) / kd), w = h * HoloModels.For(kind).width;
+                    int many = Mathf.Clamp(Mathf.RoundToInt(x0 / (w * 1.5f)), 1, 10);
+                    Wire = CloudCol;
+                    Vector3 lastAt = start;
+                    for (int i = 0; i < many; i++)
+                    {
+                        // spread along the row, a little uneven in place and size, the same on every rebuild
+                        float wob = Mathf.Sin(i * 2.4f + (float)from), s = 0.8f + 0.2f * Mathf.Cos(i * 1.7f);
+                        lastAt = start + side * ((i + 0.5f + 0.2f * wob) * x0 / many) + fwd * (0.3f * wob * Mathf.Min(w, 1f)) + Vector3.up * y;
+                        Model(HoloModels.For(kind), lastAt, h * s);
+                    }
+                    Wire = WireBase;
+                    var cl = Label(li++);
+                    float cs = Mathf.Clamp(h * 0.12f, Unit(0.09), Unit(0.2));
+                    cl.text = $"{name} <alpha=#AA>{Fmt.Length(from, u)} – {Fmt.Length(to, u)}";
+                    cl.color = CloudCol;
+                    cl.transform.localScale = Vector3.one * cs;
+                    cl.transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+                    // written in the last cloud; a thin layer has no room for it, so there it stands at the end of the row
+                    cl.transform.position = h > Unit(0.4) ? lastAt + Vector3.up * (h * 0.12f + cs) : start + side * (x0 + gap + 9f * cs) + Vector3.up * (y + h / 2 + cs / 2);
+                }
                 // the title on the ground, in front of the labels
                 var t = Label(li++);
                 float ts = Mathf.Max(Unit(0.08), x0 * 0.03f);
@@ -241,12 +308,14 @@ namespace RealityCheck
                 Line(start - side * gap + Vector3.up * 0.01f, start + side * x0 + Vector3.up * 0.01f, Floor);
             }
             for (int i = li; i < labels.Count; i++) labels[i].gameObject.SetActive(false);
-            root.transform.position = anchor;   // the mesh is kept around the anchor so it can grow from the ground
+            // the mesh is kept around the anchor so it can grow from the ground
             for (int i = 0; i < v.Count; i++) v[i] -= anchor;
             mesh.Clear();
             mesh.SetVertices(v);
             mesh.SetColors(c);
-            mesh.SetIndices(idx, MeshTopology.Lines, 0);
+            mesh.subMeshCount = 2;
+            mesh.SetIndices(faces, MeshTopology.Triangles, 0);
+            mesh.SetIndices(idx, MeshTopology.Lines, 1);
             mesh.RecalculateBounds();
         }
 
@@ -285,31 +354,21 @@ namespace RealityCheck
         // how wide each kind of thing is for its height
         private static float Width(string n)
         {
-            if (IsMountain(n)) return 1.6f;
-            if (n.Contains("Pyramid")) return 1.6f;
+            var model = HoloModels.For(n);
+            if (model != null) return model.width;
             if (n.Contains("adult") || n == "you") return 0.3f;
-            if (n.Contains("Eiffel")) return 0.38f;
             if (n.Contains("curb")) return 2f;
-            if (n.Contains("chair") || n.Contains("table")) return 1f;
-            if (n.Contains("townhouse")) return 0.6f;   // narrow and tall: three storeys on a small plot
-            if (n.Contains("house")) return 1.3f;
-            if (n.Contains("Statue") || n.Contains("Mon.") || n.Contains("Skytree") || n.Contains("Burj") || n.Contains("Big Ben")) return 0.15f;
-            return 0.35f;   // tower blocks, high-rises
+            return 0.35f;
         }
 
-        private static bool IsMountain(string n) => n.StartsWith("Mount") || n.Contains("Mountain") || n.Contains("Matterhorn") || n.Contains("Mont ") || n.Contains("Kilimanjaro") || n.Contains("Denali");
+        internal static bool IsMountain(string n) => n.StartsWith("Mount") || n.Contains("Mountain") || n.Contains("Matterhorn") || n.Contains("Mont ") || n.Contains("Kilimanjaro") || n.Contains("Denali");
 
-        /// <summary>A simple wire shape of the right kind: a peak, a pyramid, a tapering tower, a person, a house or a box.</summary>
+        /// <summary>A building from HoloModels, or a simple wire shape: a person, a box.</summary>
         private void Shape(string n, Vector3 b, float w, float h)
         {
             Vector3 r = side * (w / 2), f = fwd * (w / 2), up = Vector3.up * h;
-            if (IsMountain(n) || n.Contains("Pyramid"))
-            {
-                Vector3 top = b + up;
-                Vector3[] p = { b - r - f, b + r - f, b + r + f, b - r + f };
-                for (int i = 0; i < 4; i++) { Line(p[i], p[(i + 1) % 4], Wire); Line(p[i], top, Wire); }
-                return;
-            }
+            var model = HoloModels.For(n);
+            if (model != null) { Model(model, b, h); return; }
             if (n.Contains("adult") || n == "you")
             {
                 float hd = h * 0.12f;
@@ -324,62 +383,30 @@ namespace RealityCheck
                 }
                 return;
             }
-            if (n.Contains("Eiffel"))
-            {
-                Vector3 top = b + up; float t = 0.15f;
-                Vector3[] p = { b - r - f, b + r - f, b + r + f, b - r + f };
-                Vector3 mid = b + up * 0.35f;
-                for (int i = 0; i < 4; i++)
-                {
-                    Vector3 m = mid + (p[i] - b) * t * 2;
-                    Line(p[i], m, Wire); Line(m, top, Wire); Line(p[i], p[(i + 1) % 4], Wire);
-                    Line(m, mid + (p[(i + 1) % 4] - b) * t * 2, Wire);
-                }
-                return;
-            }
-            // slim landmarks: a tapering shaft and a point (Skytree, Burj: a spire; Big Ben, the Monument: a short cap)
-            bool spire = n.Contains("Skytree") || n.Contains("Burj");
-            if (spire || n.Contains("Big Ben") || n.Contains("Mon."))
-            {
-                float bodyH = spire ? 0.78f : 0.9f, shrink = spire ? 0.35f : 0.75f;
-                Vector3[] p = { -r - f, r - f, r + f, -r + f };
-                Vector3 top = b + up, sh = b + up * bodyH;
-                for (int i = 0; i < 4; i++)
-                {
-                    Vector3 a = b + p[i], z = b + p[(i + 1) % 4], a2 = sh + p[i] * shrink, z2 = sh + p[(i + 1) % 4] * shrink;
-                    Line(a, z, Wire); Line(a2, z2, Wire); Line(a, a2, Wire); Line(a2, top, Wire);
-                }
-                if (spire)   // the observation decks
-                    for (int k = 1; k < 3; k++)
-                    {
-                        float y = bodyH * (0.45f + 0.25f * k) / 1f, sc = Mathf.Lerp(1f, shrink, y / bodyH);
-                        Vector3 c0 = b + up * y;
-                        for (int i = 0; i < 4; i++) Line(c0 + p[i] * sc * 1.25f, c0 + p[(i + 1) % 4] * sc * 1.25f, Wire);
-                    }
-                return;
-            }
-            // a box; a house gets a roof
-            bool house = n.Contains("house");
-            float wallH = house ? h * 0.65f : h;
+            // a box
             Vector3[] q = { b - r - f, b + r - f, b + r + f, b - r + f };
             for (int i = 0; i < 4; i++)
             {
-                Vector3 a = q[i], z = q[(i + 1) % 4], uw = Vector3.up * wallH;
-                Line(a, z, Wire); Line(a + uw, z + uw, Wire); Line(a, a + uw, Wire);
+                Vector3 a = q[i], z = q[(i + 1) % 4];
+                Line(a, z, Wire); Line(a + up, z + up, Wire); Line(a, a + up, Wire);
             }
-            if (house)
+        }
+
+        private void Model(HoloModel m, Vector3 b, float h)
+        {
+            Vector3 At(Vector3 p) => b + (side * p.x + Vector3.up * p.y + fwd * p.z) * h;
+            Color face = Wire, thin = Wire, fine = Wire; face.a = 0.07f; thin.a = 0.5f * Wire.a; fine.a = 0.25f * Wire.a;
+            // level of detail, by its size to you: a hand-sized one is only its outline, a waist-high one gets everything
+            int lod = h > 0.6f ? HoloModel.Fine : h > 0.15f ? HoloModel.Detail : HoloModel.Main;
+            foreach (var p in m.tris) { faces.Add(v.Count); v.Add(At(p)); c.Add(face); }
+            float keep = thick; thick = Mathf.Min(thick, h * 0.008f);   // small ones would clot with full strokes
+            foreach (var e in m.edges)
             {
-                Vector3 r1 = b - f + up, r2 = b + f + up;
-                Line(r1, r2, Wire);
-                Line(q[0] + Vector3.up * wallH, r1, Wire); Line(q[1] + Vector3.up * wallH, r1, Wire);
-                Line(q[3] + Vector3.up * wallH, r2, Wire); Line(q[2] + Vector3.up * wallH, r2, Wire);
-                if (n.Contains("townhouse"))   // its storeys, so it does not read as a big barn
-                    for (int k = 1; k < 3; k++)
-                    {
-                        Vector3 fl = Vector3.up * (wallH * k / 3f);
-                        for (int i = 0; i < 4; i++) Line(q[i] + fl, q[(i + 1) % 4] + fl, Wire);
-                    }
+                if (e.level > lod) continue;
+                if (e.level == HoloModel.Main) Line(At(e.a), At(e.b), Wire);
+                else Line1(At(e.a), At(e.b), e.level == HoloModel.Detail ? thin : fine);
             }
+            thick = keep;
         }
     }
 }
