@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RealityCheck
 {
@@ -21,8 +22,14 @@ namespace RealityCheck
             return Math.Max(-86, -58.5 - 0.002 * (h - 71000));
         }
 
-        public static double PressureRatio(double h) => Math.Exp(-h / ScaleHeight);
-        public static double Density(double h) => SeaLevelDensity * PressureRatio(h);
+        /// <summary>Air pressure at height h, sea level = 1 (ISO 2533; a plain exponential above 32 km).</summary>
+        public static double PressureRatio(double h) =>
+            h < 11000 ? Math.Pow(1 - 0.0065 * h / 288.15, 5.2559)
+            : h < 20000 ? 0.22336 * Math.Exp(-(h - 11000) / 6341.6)
+            : h < 32000 ? 0.05403 * Math.Pow(1 + 0.001 * (h - 20000) / 216.65, -34.163)
+            : 0.008567 * Math.Exp(-(h - 32000) / 7200);
+        public static double DensityRatio(double h) => PressureRatio(h) * 288.15 / (AirTemperatureC(h) + 273.15);
+        public static double Density(double h) => SeaLevelDensity * DensityRatio(h);
 
         /// <summary>0 normal … 5 space, by the altitude of her head.</summary>
         public static int OxygenLevel(double h) =>
@@ -41,12 +48,11 @@ namespace RealityCheck
             {
                 double mid = Height / 2;
                 double dT = Math.Max(0, 34 - AirTemperatureC(mid));
-                return Math.Sqrt(PressureRatio(mid)) * dT / (34 - 15);
+                return Math.Sqrt(DensityRatio(mid)) * dT / (34 - 15);
             }
         }
 
         // --- Ball flight with air drag ---------------------------------------------------------
-        /// <summary>Best range over launch angles, quadratic drag, density falling with altitude.</summary>
         // From Earth's surface: orbit, escape Earth (then circles the Sun), escape the Solar System, escape the galaxy.
         public const double OrbitalSpeed = 7900, EscapeSpeed = 11200, SolarEscape = 16700, GalaxyEscape = 550_000;
 
@@ -59,7 +65,7 @@ namespace RealityCheck
 
         /// <summary>Result with air: a distance, or – if it left the air – where it goes from there.</summary>
         public static string DragResult((double range, double exit) r, WeightUnits u) =>
-            double.IsInfinity(r.range) ? (Fate(r.exit) ?? "space, falls back") : Fmt.Length(r.range, u);
+            double.IsInfinity(r.range) ? Fate(r.exit) : Fmt.Length(r.range, u);
 
         /// <summary>Range text that handles throws fast enough to orbit or escape.</summary>
         public static string ThrowResult(double v0, double range, WeightUnits u) => Fate(v0) ?? Fmt.Length(range, u);
@@ -69,68 +75,81 @@ namespace RealityCheck
         public static double ThrowRangeWithDrag(double v0, double diameter, double mass, double releaseHeight) =>
             ThrowWithDrag(v0, diameter, mass, releaseHeight).range;
 
-        /// <summary>
-        /// Best range with air drag; if the ball climbs above 100 km it is out of the air:
-        /// range = ∞ and exit = its speed there (then Fate(exit) says orbit / Sun / leaves).
-        /// </summary>
-        public static (double range, double exit) ThrowWithDrag(double v0, double diameter, double mass, double releaseHeight)
+        /// <summary>Best range with air drag; range = ∞ and exit = its speed when it leaves Earth for good (then Fate(exit)).</summary>
+        public static (double range, double exit) ThrowWithDrag(double v0, double diameter, double mass, double releaseHeight, List<(double angle, double r)> path = null)
         {
-            double area = Math.PI * diameter * diameter / 4;
-            double best = 0, exit = 0;
-            for (double deg = 15; deg <= 45; deg += 2.5)
+            var f = Fly(v0, 0.5 * Math.PI * diameter * diameter / 4 / mass, 0.35, 0.9, releaseHeight, path);
+            return (f.range, f.speed);
+        }
+
+        /// <summary>
+        /// The farthest flight over all launch angles, over a round Earth whose gravity and air get weaker with height.
+        /// Above 100 km the path is a Kepler ellipse: it comes back into the air as steep and as fast as it left.
+        /// </summary>
+        /// <param name="k">½ · area / mass; 0 = no air</param>
+        /// <returns>range along the ground, landing speed, time; range = ∞: it escapes, speed = as measured from the ground</returns>
+        /// <param name="path">when given, gets the flight: angle turned around the Earth (rad), distance from its middle (Earth radii)</param>
+        public static (double range, double speed, double time) Fly(double v0, double k, double cd, double cdFast, double release, List<(double angle, double r)> path = null)
+        {
+            (double range, double speed, double time) best = (0, 0, 0);
+            double at = 0;
+            for (double deg = 0; deg <= 45; deg += 2.5)
             {
-                double a = deg * Math.PI / 180;
-                double vx = v0 * Math.Cos(a), vy = v0 * Math.Sin(a), x = 0, y = 0;
-                double dtBase = Math.Max(1e-3, 2 * vy / G / 600);
-                for (int i = 0; i < 40000 && y > -releaseHeight; i++)
-                {
-                    double v = Math.Sqrt(vx * vx + vy * vy);
-                    if (releaseHeight + y > SpaceEdge) { x = double.PositiveInfinity; exit = Math.Max(exit, v); break; }
-                    double dt = Math.Min(dtBase, 200 / Math.Max(v, 1));   // at most ~200 m per step
-                    double cd = v > SpeedOfSound ? 0.9 : 0.35;
-                    double kd = 0.5 * Density(releaseHeight + y) * cd * area / mass;
-                    double damp = 1 / (1 + kd * v * dt);   // semi-implicit drag: stable at any speed
-                    vx *= damp;
-                    vy = (vy - G * dt) * damp;
-                    x += vx * dt;
-                    y += vy * dt;
-                }
-                best = Math.Max(best, x);
+                var f = Shot(v0, deg, k, cd, cdFast, release, null);
+                if (f.range > best.range || double.IsInfinity(f.range) && f.speed > best.speed) { best = f; at = deg; }   // if it leaves: the fastest way out
             }
-            return (best, exit);
+            if (path != null) Shot(v0, at, k, cd, cdFast, release, path);
+            return best;
+        }
+
+        private static (double range, double speed, double time) Shot(double v0, double deg, double k, double cd, double cdFast, double release, List<(double angle, double r)> path)
+        {
+            const double R = EarthRadius, mu = G * R * R;
+            double a = deg * Math.PI / 180, r = R + release, turned = 0, t = 0;
+            double vx = v0 * Math.Cos(a), vy = v0 * Math.Sin(a);   // along the ground, up
+            double dtBase = Math.Max(1e-3, (vy + Math.Sqrt(vy * vy + 2 * G * release)) / G / 600);
+            for (int i = 0; i < 60000 && r > R && turned < 2 * Math.PI; i++)   // one lap is enough
+            {
+                double v = Math.Sqrt(vx * vx + vy * vy);
+                if (path != null && i % 20 == 0) path.Add((turned, r / R));
+                if (r > R + SpaceEdge && vy > 0)
+                {
+                    double energy = v * v / 2 - mu / r, p = r * r * vx * vx / mu, e = Math.Sqrt(Math.Max(1e-12, 1 + 2 * energy * p / mu));
+                    double cosNu = Math.Max(-1, Math.Min(1, (p / r - 1) / e)), nu = Math.Acos(cosNu);
+                    if (path != null)
+                        for (int j = 1; j < 90; j++)
+                        {
+                            double n = nu + 2 * (Math.PI - nu) * j / 90, q = 1 + e * Math.Cos(n), far = p / q / R;
+                            if (q <= 0 || energy >= 0 && far > 2.6) break;
+                            path.Add((turned + n - nu, far));
+                        }
+                    if (energy >= 0) return (double.PositiveInfinity, Math.Max(EscapeSpeed, Math.Sqrt(v * v + 2 * mu * (1 / R - 1 / r))), t);
+                    double axis = -mu / (2 * energy), E = Math.Acos(Math.Max(-1, Math.Min(1, (e + cosNu) / (1 + e * cosNu))));
+                    turned += 2 * (Math.PI - nu);
+                    t += 2 * (Math.PI - (E - e * Math.Sin(E))) * Math.Sqrt(axis * axis * axis / mu);
+                    vy = -vy;
+                }
+                double dt = Math.Min(dtBase, (k <= 0 ? 2000 : 200) / Math.Max(v, 1));   // at most ~200 m per step in air
+                double damp = k <= 0 ? 1 : 1 / (1 + k * (v > SpeedOfSound ? cdFast : cd) * Density(r - R) * v * dt);   // semi-implicit drag: stable at any speed
+                // turning frame: "up" tilts as it moves along the round ground
+                double w = vx / r, nx = vx - w * vy * dt, ny = vy + (w * vx - mu / (r * r)) * dt;
+                vx = nx * damp; vy = ny * damp;
+                turned += vx / r * dt; r += vy * dt; t += dt;
+            }
+            path?.Add((turned, r > R ? r / R : 1));
+            return (turned * R, Math.Sqrt(vx * vx + vy * vy), t);
         }
 
         // --- Throwing the (normal-sized) player ---------------------------------------------------
         public const double PlayerArea = 0.7, PlayerCd = 1.0;      // tumbling human
-        /// <summary>Terminal speed of a tumbling 75 kg human at sea level (~45 m/s).</summary>
-        public static double HumanTerminal => Math.Sqrt(2 * 75 * G / (SeaLevelDensity * PlayerCd * PlayerArea));
+        /// <summary>Terminal speed of you tumbling at sea level (~45 m/s at normal size).</summary>
+        public static double HumanTerminal => Math.Sqrt(2 * Plugin.YouMass * G / (SeaLevelDensity * PlayerCd * PlayerArea)) / Plugin.PlayerScale();
 
         /// <summary>Range, landing speed and flight time when she throws you at speed v0.</summary>
         public (double range, double impact, double time) ThrowPlayer(double v0)
         {
-            double sc = Plugin.PlayerScale(), m = Plugin.YouMass, kdBase = 0.5 * PlayerCd * PlayerArea * sc * sc / m;
-            double release = ReleaseHeight;
-            (double range, double impact, double time) best = (0, 0, 0);
-            for (double deg = 10; deg <= 45; deg += 2.5)
-            {
-                double a = deg * Math.PI / 180, vx = v0 * Math.Cos(a), vy = v0 * Math.Sin(a), x = 0, y = 0, t = 0;
-                double dtBase = Math.Max(1e-3, Math.Min(0.05, (vy + 50) / G / 400));
-                bool escaped = false;
-                for (int i = 0; i < 200000 && y > -release; i++)
-                {
-                    double v = Math.Sqrt(vx * vx + vy * vy);
-                    if (release + y > SpaceEdge) { escaped = true; break; }   // out of the air (if you survived the heat)
-                    double dt = Math.Min(dtBase, 200 / Math.Max(v, 1));
-                    double kd = kdBase * Density(release + y);
-                    double damp = 1 / (1 + kd * v * dt);   // semi-implicit drag: stable at any speed
-                    vx *= damp;
-                    vy = (vy - G * dt) * damp;
-                    x += vx * dt; y += vy * dt; t += dt;
-                }
-                if (escaped) return (double.PositiveInfinity, Math.Sqrt(vx * vx + vy * vy), t);
-                if (x > best.range) best = (x, Math.Sqrt(vx * vx + vy * vy), t);
-            }
-            return best;
+            double sc = Plugin.PlayerScale();
+            return Fly(v0, 0.5 * PlayerArea * sc * sc / Plugin.YouMass, PlayerCd, PlayerCd, ReleaseHeight);
         }
 
         /// <summary>Average acceleration in her hand: speeds up over ~2/3 of her height (arm swing).</summary>
@@ -139,6 +158,9 @@ namespace RealityCheck
         /// <summary>Overhand release point: the hand is about at the top of her head. Air density starts there.</summary>
         public double ReleaseHeight => 1.0 * Height;
 
+        /// <summary>Best range without air.</summary>
+        public double ThrowRangeReal => Fly(ThrowSpeedReal, 0, 0, 0, ReleaseHeight).range;
+        public double ThrowRangeFantasy => ThrowSpeedFantasy >= OrbitalSpeed ? double.PositiveInfinity : Fly(ThrowSpeedFantasy, 0, 0, 0, ReleaseHeight).range;
         public double ThrowRangeRealDrag => ThrowRangeWithDrag(ThrowSpeedReal, BallSize, BallKg, ReleaseHeight);
         public double ThrowRangeFantasyDrag => ThrowRangeWithDrag(ThrowSpeedFantasy, BallSize, BallKg, ReleaseHeight);
         public static double PlayerThrowRangeDrag => ThrowRangeWithDrag(PlayerThrowSpeed, BallDiameter, BallMass, 1.6);
@@ -255,7 +277,7 @@ namespace RealityCheck
             {
                 double mid = Height / 2;
                 double air = PoleC + (AirTemperatureC(mid) - AirTemperatureC(0));
-                double dry = NonEvapWm2 * SurfaceArea * Math.Sqrt(PressureRatio(mid)) * (NormalSkinC - air) / (NormalSkinC - 15) * 1.5;
+                double dry = NonEvapWm2 * SurfaceArea * Math.Sqrt(DensityRatio(mid)) * (NormalSkinC - air) / (NormalSkinC - 15) * 1.5;
                 return dry + MaxEvapW;
             }
         }

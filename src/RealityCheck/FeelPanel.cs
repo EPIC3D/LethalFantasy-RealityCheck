@@ -506,7 +506,7 @@ namespace RealityCheck
             if (!herCore.TryGetValue(g, out double core)) core = 37;
             double net = s.NetHeat(HerHeatW(s));                               // breathing takes its share (latent)
             double mid = s.Height / 2, airMid = Climate.TempAt(mid) + warmed;
-            double dryCap = SizeStats.NonEvapWm2 * s.SurfaceArea * Math.Sqrt(SizeStats.PressureRatio(mid))
+            double dryCap = SizeStats.NonEvapWm2 * s.SurfaceArea * Math.Sqrt(SizeStats.DensityRatio(mid))
                             * Math.Max(0, core - 3 - airMid) / (SizeStats.NormalSkinC - 15);
             double dry = dryCap, sweat = 0;
             if (net < dryCap && core <= 37) dry = net;                         // she keeps warm: holds 37 °C

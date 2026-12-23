@@ -19,6 +19,23 @@ namespace RealityCheck
         private const double LowFrom = 1000, LowTo = 2000, HighFrom = 8000, HighTo = 12000;   // cloud layers, metres
         private static readonly Color CloudCol = new Color(0.9f, 0.96f, 1f, 0.6f);
         private static readonly Color TapeCol = new Color(1f, 0.85f, 0.3f, 1f);
+        private readonly List<(double angle, double r)> flight = new List<(double, double)>();
+        // the small Earth stands still; only the see-through disc in it, and the text under it, turn to you
+        private GameObject disc, earth;
+        private Mesh discMesh, earthMesh;
+        private Vector3 discFace;             // the way the disc was built to face
+        private float earthRad;
+        private readonly List<Vector3> earthV = new List<Vector3>();
+        private readonly List<Color> earthC = new List<Color>(), earthNow = new List<Color>();
+        private Vector3 earthSeen;            // the side its colours were made for
+        private TextMeshPro turnLabel;
+        private Vector3 turnAt;               // on the ground under the middle, from the anchor
+        private float turnOut;
+        private bool jeb;                     // now and then somebody is stranded up there
+        private static readonly Color JebCol = new Color(0.55f, 1f, 0.6f, 1f);
+        private GameObject pod;
+        private Mesh podMesh;
+        private TextMeshPro podLabel, timesLabel;   // timesLabel: how many times her hair goes around, at the rim of the Earth
         private float thick;   // extra parallel strokes make the 1-pixel lines bolder
         private static readonly Color Floor = new Color(0.35f, 0.85f, 1f, 0.3f);
 
@@ -55,6 +72,7 @@ namespace RealityCheck
                         nextBuild = 0;
                         scale = (float)Plugin.PlayerScale();
                         growStart = Time.unscaledTime;
+                        jeb = new System.Random().Next(20) == 0;
                         // fonts belong to scenes: a font found in the lobby is gone in a mission, so start the labels afresh
                         foreach (var l in labels) if (l != null) Destroy(l.gameObject);
                         labels.Clear();
@@ -89,6 +107,7 @@ namespace RealityCheck
                 g = 1f - (1f - g) * (1f - g) * (1f - g);
                 root.transform.position = anchor;
                 root.transform.localScale = new Vector3(scale, scale * Mathf.Max(0.001f, g), scale);
+                Turn(Camera.main);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("[HoloTable] " + e); on = false; Show(false); }
         }
@@ -98,6 +117,100 @@ namespace RealityCheck
             fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
             if (fwd.sqrMagnitude < 0.5f) fwd = Vector3.forward;
             side = Vector3.Cross(Vector3.up, fwd);
+        }
+
+        private void Turn(Camera cam)
+        {
+            if (cam == null) return;
+            Vector3 eye = cam.transform.position;
+            if (disc != null && disc.activeSelf)
+            {
+                Vector3 to = eye - disc.transform.position;
+                if (to.sqrMagnitude > 1e-8f)
+                {
+                    disc.transform.rotation = Quaternion.LookRotation(to, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(discFace, Vector3.up));
+                    // from close by a ball looks bigger than a disc through its middle
+                    float near = Mathf.Min(0.95f, earthRad * scale / to.magnitude);
+                    disc.transform.localScale = Vector3.one / Mathf.Sqrt(1f - near * near);
+                    Shade(to.normalized, near);
+                    if (timesLabel != null)
+                    {
+                        Vector3 right = Vector3.Cross(Vector3.up, -to).normalized;
+                        timesLabel.transform.localPosition = disc.transform.localPosition + (right * 1.3f + Vector3.up * 0.06f) * earthRad;
+                        timesLabel.transform.rotation = Quaternion.LookRotation(-to, Vector3.up);
+                    }
+                }
+            }
+            if (pod != null && pod.activeSelf && podLabel != null)
+            {
+                // round the Earth in 24 seconds, tumbling slowly
+                float t = Time.unscaledTime, a = t * 2f * Mathf.PI / 24f;
+                Vector3 at = Quaternion.Euler(28f, 0f, 12f) * new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (1.3f * earthRad);
+                pod.transform.localPosition = earth.transform.localPosition + at;
+                pod.transform.localRotation = Quaternion.Euler(t * 25f, t * 14f, 0f);
+                podLabel.transform.localPosition = pod.transform.localPosition - Vector3.up * (0.09f * earthRad);
+                Vector3 look = podLabel.transform.position - eye;
+                if (look.sqrMagnitude > 1e-8f) podLabel.transform.rotation = Quaternion.LookRotation(look, Vector3.up);
+                Vector3 to = (eye - earth.transform.position).normalized;
+                float z = Vector3.Dot(at, to);
+                podLabel.alpha = z < 0 && (at - to * z).magnitude < earthRad ? 0.2f : 1f;   // behind the Earth
+            }
+            if (turnLabel != null)
+            {
+                Vector3 to = Vector3.ProjectOnPlane(eye - root.transform.TransformPoint(turnAt), Vector3.up).normalized;
+                if (to.sqrMagnitude < 0.5f) return;   // you stand right on it
+                turnLabel.transform.localPosition = turnAt + to * turnOut;
+                turnLabel.transform.rotation = Quaternion.LookRotation(Vector3.down, -to);
+            }
+        }
+
+        /// <summary>What is behind the Earth, seen from here, shines through faintly.</summary>
+        private void Shade(Vector3 to, float near)
+        {
+            Vector3 seen = to * (1f + near);
+            if ((seen - earthSeen).sqrMagnitude < 0.001f) return;   // under ~2 degrees
+            earthSeen = seen;
+            earthNow.Clear();
+            for (int i = 0; i < earthV.Count; i++)
+            {
+                Color col = earthC[i];
+                float z = Vector3.Dot(earthV[i], to);
+                if (z < earthRad * near && (earthV[i] - to * z).magnitude < earthRad * 1.01f) col.a *= 0.22f;
+                earthNow.Add(col);
+            }
+            earthMesh.SetColors(earthNow);
+        }
+
+        /// <summary>Takes what was drawn since these marks out of the table, into a part of its own around its middle.</summary>
+        private void Part(ref GameObject go, ref Mesh m, int v0, int i0, int f0, Vector3 middle)
+        {
+            if (go == null)
+            {
+                go = new GameObject("Part");
+                go.transform.SetParent(root.transform, false);
+                m = new Mesh { name = "HoloPart", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                var mr = go.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = root.GetComponent<MeshRenderer>().sharedMaterials;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+            }
+            var gv = v.GetRange(v0, v.Count - v0); var gc = c.GetRange(v0, c.Count - v0);
+            var gi = idx.GetRange(i0, idx.Count - i0); var gf = faces.GetRange(f0, faces.Count - f0);
+            v.RemoveRange(v0, gv.Count); c.RemoveRange(v0, gc.Count); idx.RemoveRange(i0, gi.Count); faces.RemoveRange(f0, gf.Count);
+            for (int i = 0; i < gv.Count; i++) gv[i] -= middle;
+            for (int i = 0; i < gi.Count; i++) gi[i] -= v0;
+            for (int i = 0; i < gf.Count; i++) gf[i] -= v0;
+            m.Clear();
+            m.SetVertices(gv);
+            m.SetColors(gc);
+            m.subMeshCount = 2;
+            m.SetIndices(gf, MeshTopology.Triangles, 0);
+            m.SetIndices(gi, MeshTopology.Lines, 1);
+            m.RecalculateBounds();
+            go.transform.localPosition = middle - anchor;
+            go.SetActive(true);
+            if (go == earth) { earthV.Clear(); earthV.AddRange(gv); earthC.Clear(); earthC.AddRange(gc); earthSeen = Vector3.zero; }
         }
 
         private void Show(bool s) { if (root != null && root.activeSelf != s) root.SetActive(s); }
@@ -147,6 +260,7 @@ namespace RealityCheck
             }
             var l = labels[i];
             l.gameObject.SetActive(true);
+            l.alpha = 1f;
             return l;
         }
 
@@ -166,6 +280,11 @@ namespace RealityCheck
                 if (d < best) { best = d; g = x; }
             }
             v.Clear(); c.Clear(); idx.Clear(); faces.Clear();
+            if (disc != null) disc.SetActive(false);
+            if (earth != null) earth.SetActive(false);
+            if (pod != null) pod.SetActive(false);
+            podLabel = null; timesLabel = null;
+            turnLabel = null;
             int li = 0;
             if (g != null)
             {
@@ -271,14 +390,17 @@ namespace RealityCheck
                         tl.color = TapeCol;
                     }
                 }
+                float left = gap * 1.5f + 0.6f;   // how far the things left of the tape reach
                 if (YouHeight * Plugin.PlayerScale() / k <= 0.002) Hair();
+                if (Plugin.HoloThrowOn.Value) Throw();
                 // you are a speck to her: one of her hairs left of the tape, as thick as it really is to you
                 void Hair()
                 {
                     double you = YouHeight * Plugin.PlayerScale();
                     float wide = (float)(HairWidth * k / Plugin.PlayerScale());   // the table is scaled with you: there you are always 1.7 m
                     float r = wide / 2, length = Mathf.Max(2.3f, 2 * wide);
-                    Vector3 o = start - side * (gap * 1.5f + 0.6f + 2 * r);
+                    Vector3 o = start - side * (left + 2 * r);
+                    left += 2 * r + 0.9f;
                     const int rings = 16, around = 12;
                     Vector3 P(int ring, int i, float swell)
                     {
@@ -304,6 +426,90 @@ namespace RealityCheck
                     hl.transform.position = o + side * r - fwd * (r + 0.12f) + Vector3.up * lift;
                     hl.text = $"One hair of hers: {Fmt.Length(HairWidth * k, u)} thick\n<size=70%><alpha=#CC>to her it is {Fmt.Length(HairWidth, u)}, and you are {Fmt.Length(you / k, u)} tall";
                     hl.color = SoleCol;
+                }
+                // a small Earth with her fantasy throw over it: her strength grows with her, the air still brakes the ball
+                void Throw()
+                {
+                    var st = SizeStats.Compute(body.height, body.mass, hm, body.footL, body.footW);
+                    flight.Clear();
+                    var (range, exit) = SizeStats.ThrowWithDrag(st.ThrowSpeedFantasy, st.BallSize, st.BallKg, st.ReleaseHeight, flight);
+                    if (range < 100_000) return;   // a dot on the globe
+                    bool gone = double.IsInfinity(range);
+                    float big = Mathf.Clamp(Vector3.Distance(start - side * left, anchor) / 3.5f, 1f, 2.5f), rad = 0.6f * big;
+                    Vector3 o = start - side * (left + rad * 1.5f) + Vector3.up * (rad * 1.35f);
+                    double real = SizeStats.ThrowWithDrag(st.ThrowSpeedReal, st.BallSize, st.BallKg, st.ReleaseHeight).range;
+                    string Far(double r) => double.IsInfinity(r) ? "leaves the Earth" : r > 6.28 * SizeStats.EarthRadius ? "all around the Earth" : Fmt.Length(r, u);
+                    double laps = st.AllHair / SizeStats.EarthRound;
+                    string Laps(double x) => (x < 1 ? Fmt.Num(x * 100) + "% of the way" : Fmt.Num(x) + " times") + " around the Earth";
+                    string more = $"\n<size=70%><alpha=#CC>a baseball to her size: {Fmt.Length(st.BallSize, u)}, {Fmt.Mass(st.BallKg, u)} (like {Fmt.WithArticle(Fmt.LikeMass(st.BallKg))})\nfor real only {Fmt.Length(real, u)}\nyou instead of the ball: {Far(st.ThrowPlayer(st.ThrowSpeedFantasy).range)}\n<color=#FFD94D>all her hair end to end: {Fmt.Length(st.AllHair, u)}, {Laps(laps)}</color>";
+                    string way = Far(range);
+                    if (gone)
+                    {
+                        var (far, years) = HoloSolar.Fly(exit);
+                        way = HoloSolar.Reach(far) + (years > 0 ? $", past Neptune in {(years < 2 ? Fmt.Num(years * 12) + " months" : Fmt.Num(years) + " years")}" : "");
+                    }
+                    int v0 = v.Count, i0 = idx.Count, f0 = faces.Count;
+                    var (line, tri, toYou, _) = Stand(o, rad);
+                    float keep = thick; thick = 0.003f * big;
+                    HoloGlobe.Disc(line, tri);
+                    Part(ref disc, ref discMesh, v0, i0, f0, o);
+                    discFace = toYou;
+                    HoloGlobe.Build(line);
+                    HoloGlobe.Path(flight, !gone, SoleCol, line);
+                    HoloGlobe.Thread(laps, TapeCol, line);
+                    double hour = st.WalkSpeedFantasy * 3600;
+                    thick = 0.001f * big;   // small prints, fine strokes
+                    // the prints about equally far apart at any size: 1, 2, 5, 10 … steps each
+                    double most = 0.0055 * st.StepsRoundEarth, each = System.Math.Pow(10, System.Math.Floor(System.Math.Log10(most)));
+                    each *= most / each >= 5 ? 5 : most / each >= 2 ? 2 : 1;
+                    HoloGlobe.Walk(System.Math.Min(1, hour / SizeStats.EarthRound), each / st.StepsRoundEarth, Color.white, line);
+                    thick = keep;
+                    Part(ref earth, ref earthMesh, v0, i0, f0, o);
+                    earthRad = rad;
+                    if (laps > 1)
+                    {
+                        timesLabel = Label(li++);
+                        timesLabel.transform.localScale = Vector3.one * (0.09f * big);
+                        timesLabel.text = $"×{Fmt.Num(laps)}"; timesLabel.color = TapeCol;
+                    }
+                    if (jeb)
+                    {
+                        // a small capsule: a blunt cone with a window
+                        thick = 0.001f * big;
+                        Color skin = Color.white; skin.a = 0.35f;
+                        Vector3 P(int i, float w, float y) => new Vector3(Mathf.Cos(i * Mathf.PI / 4) * w, y, Mathf.Sin(i * Mathf.PI / 4) * w);
+                        for (int i = 0; i < 8; i++)
+                        {
+                            Vector3 a = P(i, 0.05f, -0.035f), b = P(i + 1, 0.05f, -0.035f), d = P(i, 0.02f, 0.035f), e = P(i + 1, 0.02f, 0.035f);
+                            line(a, b, Color.white, true); line(d, e, Color.white, true); line(a, d, Color.white, false);
+                            Color f = i == 1 ? JebCol : skin;
+                            tri(a, b, d, f); tri(b, e, d, f);
+                        }
+                        thick = keep;
+                        Part(ref pod, ref podMesh, v0, i0, f0, o);
+                        podLabel = Label(li++);
+                        podLabel.transform.localScale = Vector3.one * (0.035f * big);
+                        podLabel.text = "Jeb"; podLabel.color = JebCol;
+                    }
+                    Under(o, rad, big, toYou, $"Her throw (fantasy): {way}{more}\n<color=#FFFFFF>an hour of walking (fantasy): {Fmt.Length(hour, u)}, one footprint = {Fmt.Round(each)} steps</color>");
+                }
+                // something round that stands facing you
+                (System.Action<Vector3, Vector3, Color, bool> line, System.Action<Vector3, Vector3, Vector3, Color> tri, Vector3 toYou, Vector3 rt) Stand(Vector3 o, float rad)
+                {
+                    Vector3 toYou = Vector3.ProjectOnPlane(anchor - o, Vector3.up).normalized, rt = Vector3.Cross(toYou, Vector3.up);
+                    if (Vector3.Dot(rt, side) < 0) rt = -rt;
+                    Vector3 At(Vector3 p) => o + (rt * p.x + Vector3.up * p.y + toYou * p.z) * rad;
+                    return ((a, b, col, strong) => { if (strong) Line(At(a), At(b), col); else Line1(At(a), At(b), col); },
+                        (a, b, e, col) => { foreach (var p in new[] { a, b, e }) { faces.Add(v.Count); v.Add(At(p)); c.Add(col); } }, toYou, rt);
+                }
+                void Under(Vector3 o, float rad, float big, Vector3 toYou, string text)
+                {
+                    var l = Label(li++);
+                    l.transform.localScale = Vector3.one * (0.09f * big);
+                    l.transform.rotation = Quaternion.LookRotation(Vector3.down, -toYou);
+                    l.transform.position = new Vector3(o.x, anchor.y, o.z) + toYou * (0.35f * rad) + Vector3.up * lift;
+                    l.text = text; l.color = SoleCol;
+                    turnLabel = l; turnAt = new Vector3(o.x - anchor.x, lift, o.z - anchor.z); turnOut = 0.35f * rad;
                 }
                 // the clouds she has her head in or above; at this size your eyes are at the height of hers
                 if (hm >= LowFrom) Clouds(HoloModels.Cumulus, "Low clouds", LowFrom, LowTo);

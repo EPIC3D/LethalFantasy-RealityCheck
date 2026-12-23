@@ -549,12 +549,12 @@ namespace RealityCheck
             if (Goosebumps(s, out double gbH, out double gbGap, out _) && gbH >= 0.01)
                 t.Add($"She has goosebumps in the cold – each bump {Fmt.Length(gbH, u)} high, {Fmt.Length(gbGap, u)} apart: her arm is {GoosebumpLike(gbH)}.");
 
-            // Shadow from the in-game clock: sun up 06–18, highest (60°) at noon.
+            // Shadow from the game's own sun, as on the SIZE page.
             double hour = Climate.Hour();
-            if (hour >= 6.5 && hour <= 17.5)
+            double? sun = PausePanel.SunElevationDeg();
+            if (sun >= 5)
             {
-                double elev = 60 * Math.Sin(Math.PI * (hour - 6) / 12) * Math.PI / 180;
-                double shadow = h / Math.Tan(elev);
+                double shadow = h / Math.Tan(sun.Value * Math.PI / 180);
                 if (shadow >= 50)
                     t.Add($"At {(int)hour}:00 her shadow is {Fmt.Length(shadow, u)} long – like {Fmt.LikeLength(shadow)}. In it the air is a few degrees cooler.");
             }
@@ -573,7 +573,7 @@ namespace RealityCheck
             if (k >= 10)
             {
                 double sneeze = 4.5 * k;
-                t.Add($"One sneeze of hers: {Fmt.Speed(sneeze, u)} – {Fmt.Wind(sneeze)}; the spray flies {Fmt.Length(8 * k, u)}.");
+                t.Add($"One sneeze of hers (fantasy): {Fmt.Speed(sneeze, u)} – {Fmt.Wind(sneeze)}; the spray flies {Fmt.Length(8 * k, u)}.");
                 t.Add($"A blink of hers takes {Fmt.Time(0.15 * Math.Sqrt(k))} (real) – her eyelid sweeps {Fmt.Length(0.024 * k, u)}.");
                 double yawn = 0.003 * k * k * k;
                 t.Add($"One yawn draws in as much air as {Fmt.LikeVolume(yawn)}.");
@@ -643,8 +643,8 @@ namespace RealityCheck
                 double p = s.GroundPressurePa;
                 t.Add(p < 1.5e6 ? "To her the ground feels like a soft lawn – it gives a little with every step."
                     : p < 30e6 ? "Soil and loose rock crunch under her feet like fresh snow."
-                    : p < SizeStats.GraniteStrengthMPa * 1e6 ? "Even rock crunches under her like packed snow – only granite still holds."
-                    : "She cracks even granite – to her, solid rock feels like wet beach sand.");
+                    : p < SizeStats.GraniteStrengthMPa * 1e6 ? "Loose rock crunches under her like packed snow – the bedrock below holds."
+                    : "Even loose granite cracks under her sole – only the solid bedrock below, squeezed from all sides, still holds her.");
             }
 
             // Crushing rock turns her step's work into heat: ΔT ≈ p / (ρ·c), rock ρ ≈ 2700 kg/m³, c ≈ 800 J/kgK.
@@ -738,7 +738,7 @@ namespace RealityCheck
             if (canyon <= 10)
                 t.Add($"She could step across the Grand Canyon in {Fmt.Num(Math.Max(1, canyon))} step{(canyon > 1.5 ? "s" : "")}.");
             if (k >= 100)
-                t.Add($"Walking non-stop, she'd go around the Earth in {PausePanel.Duration(40_075_000 / s.WalkSpeedReal)} (real).");
+                t.Add($"Walking non-stop, she'd go around the Earth in {PausePanel.Duration(40_075_000 / s.WalkSpeedReal)} (real) and {Fmt.Round(s.StepsRoundEarth)} steps.");
         }
 
         private static List<string> Tips(string name, SizeStats s, double ph, double pm, WeightUnits u)
@@ -791,7 +791,7 @@ namespace RealityCheck
                 t.Add($"Her fantasy throw would fly at Mach {Fmt.Num(s.ThrowSpeedFantasy / SizeStats.SpeedOfSound)} – the ball would glow from air friction.");
             t.Add($"Floating in the sea she'd displace {Fmt.Lake(s.SeaFloatDisplacedM3)}.");
             t.Add($"Her footsteps are like an M{s.StepMagnitude:0.0} quake, felt {Fmt.Length(s.StepFeltDistance, u)} away.");
-            t.Add($"If she blew at you: {Fmt.Speed(s.BlowWindFantasy, u)} – {Fmt.Wind(s.BlowWindFantasy)}.");
+            t.Add($"If she blew at you (fantasy): {Fmt.Speed(s.BlowWindFantasy, u)} – {Fmt.Wind(s.BlowWindFantasy)}.");
             t.Add($"One breath of hers is as big as {Fmt.LikeVolume(s.BreathM3)}.");
             // Fun "what if" facts: growing by bigger cells, or by bigger atoms, instead of more cells.
             double cellR = 5e-6 * s.K, oxygenS = cellR * cellR / (2 * 2e-9);   // O2 diffusion in water, D = 2e-9 m²/s
@@ -827,8 +827,7 @@ namespace RealityCheck
             // Night pupil ~7 mm × k: a point-like star is k² brighter to her (telescope-like).
             double pupil = 0.007 * s.K;
             if (pupil >= 1)
-                t.Add($"Her pupils open {Fmt.Length(pupil, u)} wide at night – like {Fmt.LikeLength(pupil)}. Every star looks {Fmt.Num(s.K * s.K)}× brighter to her" +
-                      (s.EyeHeight > 15000 ? ", and above the air she sees them even at noon." : ". No wonder she loves the starry sky."));
+                t.Add($"Her pupils open {Fmt.Length(pupil, u)} wide at night – like {Fmt.LikeLength(pupil)}. Every star looks {Fmt.Num(s.K * s.K)}× brighter to her. No wonder she loves the starry sky.");
             // Smell: nose lining k² bigger with cells like ours → k² more smell cells (human ~6 million, bloodhound ~300 million).
             double smell = 6e6 * s.K * s.K;
             if (s.K >= 5)
@@ -861,7 +860,7 @@ namespace RealityCheck
             t.Add($"A touch on her toe reaches her brain after {Fmt.Time(s.NerveDelay)} – {PausePanel.Lag(s.NerveDelay).TrimStart('=', ' ')}.");
             t.Add($"Real physics: she'd move {Fmt.Num(s.SlowMotion)}× slower, like slow motion.");
             t.Add($"From her eyes the horizon is {Fmt.Length(s.HorizonKm * 1000, u)} away.");
-            t.Add($"The largest a body shaped like hers could still work at: ~{Fmt.Length(PausePanel.MaxWorkingHeight(b), u)} – limping, at the edge. Bones, ground and heat all fail just above.");
+            t.Add($"The largest a body shaped like hers could still work at: ~{Fmt.Length(PausePanel.MaxWorkingHeight(b), u)} – limping, at the edge. Bones and heat fail just above.");
             t.AddRange(EnvInfo.Tips(s, u));
             return t;
         }

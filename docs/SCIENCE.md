@@ -24,7 +24,7 @@ Both keep her cells the size of ours – there are just more of them.
 | --- | --- | --- |
 | Metabolism, heat, food | Kleiber: ∝ M^0.75 → k^2.25 | every cell like ours: k³ |
 | Muscle force, lifting | ∝ cross-section: k² | k³ |
-| Throw / limb tip speed | √k | k |
+| Throwing speed | constant: muscle work ∝ mass (Borelli, like the jump) | k |
 | Walking speed | Froude number: `v = √(Fr · g · leg)`, Fr ≈ 0.25 → √k | k |
 
 ## Limits
@@ -35,7 +35,10 @@ Both keep her cells the size of ours – there are just more of them.
 | Ground | pressure `M·g / (2 · sole area)` ∝ k, against layered ground (see below) | ~18 m (sinks > 5 cm) |
 | Heart → brain | `90 mmHg + ρ_blood · g · 0.19 · height` (giraffe ~300 mmHg) | ~14 m |
 | Heat (F) | walking 130 W/m² · k vs. best-case cooling ~800 W/m² (dry + sweat) | ~11 m |
-| Heat (R) | 130 W/m² · k^0.25 | ~8.6 km |
+| Heat (R) | 130 W/m² · k^0.25 | ~12 km |
+| Reaction | `0.2 s + (3 · 0.15 m · k + 0.9 · height) / 60 m/s` (thinking, three times through the brain, down to the foot; an estimate) vs. one real step ∝ √k | ~300 m |
+
+Brain power: 20 W · k^2.25 (R, Kleiber) or · k³ (F, every cell like ours).
 
 Bone, ground and blood loads are proportional to `g · k`, so in lower gravity the
 limits rise by `1/g` (Mars, 0.38 g: ×2.6). The load feels Earth-like when
@@ -76,7 +79,8 @@ clay to 3 m, dense gravel to 20 m, weathered rock to 60 m, then jointed granite.
 - **Sound:** spherical spreading (−6 dB per doubling of distance), air
   absorption, thinner air at height; voice pitch ∝ 1/k.
 - **Throws:** quadratic air drag, integrated step by step with air density
-  changing with height.
+  changing with height, over a round Earth; above 100 km the ball follows a
+  Kepler ellipse, and only comes back if it is slower than the escape speed.
 - **Her rain:** the sweat she evaporates (`W / L`, L = 2.43 MJ/kg) rises in her
   plume and falls back on a circle of radius `max(1 km, her height)`:
   `mm/h = (W / L) · 3600 / (π · R²)`. Below 0 °C it falls as snow. Sweat that
@@ -106,7 +110,8 @@ clay to 3 m, dense gravel to 20 m, weathered rock to 60 m, then jointed granite.
   `√(2·g·r)`. Centre pressure `P = (2π/3) · G · ρ² · R²`; soft tissue
   (~100 kPa) gives way at ~53 km thickness (~360 km tall).
 - **Eyes:** same f-number → same brightness per cell; point-like stars ∝ pupil
-  area (k²); sharpness up to k×, limited by air shimmer (~1 arcsec).
+  area (k²). Not sharper: the lens flaws scale with the eye, so the blur keeps
+  the same angle. She notices you at ~3 arcmin standing still, at ~1 when you move.
 - **Smell:** ~6 million smell cells (human) · k², bloodhound ~300 million.
 - **Touch:** your weight to her is `M_you / k³`; below ~5 mg it is not felt.
 

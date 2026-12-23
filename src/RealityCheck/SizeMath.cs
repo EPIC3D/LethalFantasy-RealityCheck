@@ -16,7 +16,6 @@ namespace RealityCheck
         public const double BloodDensity = 1060;      // kg/m³
         public const double MmHg = 133.322;           // Pa
         public const double EarthRadius = 6_371_000; // m
-        public const double ScaleHeight = 8_434;      // m, isothermal atmosphere
 
         // Reference values at natural size (k = 1).
         public const double FootLengthRatio = 0.152;  // foot length / height: an average person (the game models have smaller feet, see Plugin.BodyOf)
@@ -60,7 +59,7 @@ namespace RealityCheck
         public double BloodPressureMmHg, HeatFluxWm2, HeatFluxKleiberWm2, BoneStressMPa;
         public double NerveDelay, VoiceHz, HeadAirPressure, HorizonKm;
         public double BallSize, BallKg, ImpactRealTnt, ImpactFantasyTnt;
-        public double ThrowSpeedReal, ThrowSpeedFantasy, ThrowRangeReal, ThrowRangeFantasy;
+        public double ThrowSpeedReal, ThrowSpeedFantasy;
 
         /// <param name="footRatio">her foot length / height (measured on the models: Akipo 0.129, the twins 0.120)</param>
         /// <param name="footWidth">her foot width / foot length (Akipo 0.38, the twins 0.41)</param>
@@ -101,13 +100,11 @@ namespace RealityCheck
 
             s.NerveDelay = 0.9 * height / NerveSpeed;
             s.VoiceHz = VoiceF0Hz / k;
-            s.HeadAirPressure = Math.Exp(-height / ScaleHeight);
+            s.HeadAirPressure = PressureRatio(height);
             s.HorizonKm = Math.Sqrt(2 * EarthRadius * s.EyeHeight) / 1000;
-            // Baseball throw, 45°, no air drag. Real: limb tip speed ∝ √k. Fantasy: ∝ k.
-            s.ThrowSpeedReal = ThrowSpeed * Math.Sqrt(k);
+            // Baseball throw. Real: muscle work ∝ mass, so the hand is as fast as ours at any size (Borelli, like the jump). Fantasy: ∝ k.
+            s.ThrowSpeedReal = ThrowSpeed;
             s.ThrowSpeedFantasy = ThrowSpeed * k;
-            s.ThrowRangeReal = RangeNoAir(s.ThrowSpeedReal, height);
-            s.ThrowRangeFantasy = RangeNoAir(s.ThrowSpeedFantasy, height);
             // Her ball grows with her (×k size, ×k³ mass).
             s.BallSize = BallDiameter * k;
             s.BallKg = BallMass * k3;
@@ -116,17 +113,21 @@ namespace RealityCheck
             return s;
         }
 
-        /// <summary>Best range without air from release height h (same start as the drag simulation).</summary>
-        public static double RangeNoAir(double v, double h)
-        {
-            double best = 0;
-            for (double deg = 5; deg <= 45; deg += 1)
-            {
-                double a = deg * Math.PI / 180, vs = v * Math.Sin(a);
-                best = Math.Max(best, v * Math.Cos(a) * (vs + Math.Sqrt(vs * vs + 2 * G * h)) / G);
-            }
-            return best;
-        }
+        public const double Hairs = 100_000, HairLength = 0.6;   // on her head; back-length, m
+        public double AllHair => Hairs * HairLength * K;         // end to end
+
+        public const double EarthRound = 2 * Math.PI * EarthRadius;
+        public double StepsRoundEarth => EarthRound / StepLength;
+
+        public const double BrainW = 20;            // resting power of a human brain
+        public const double BrainLength = 0.15;     // m, front to back
+        public const double ThinkTime = 0.2;        // s, the chemistry between the cells and the muscle: the same at any size
+        public double BrainRealW => BrainW * Math.Pow(K, 2.25);
+        public double BrainFantasyW => BrainW * K * K * K;
+        public double BrainCrossing => BrainLength * K / NerveSpeed;
+        /// <summary>From seeing something to her foot stopping: about three times through the brain (see, decide, move), then down to the foot.</summary>
+        public double ReactionTime => ThinkTime + 3 * BrainCrossing + NerveDelay;
+        public double StepTimeReal => StepLength / WalkSpeedReal;
 
         public static double PlayerThrowRange => PlayerThrowSpeed * PlayerThrowSpeed / G;
 

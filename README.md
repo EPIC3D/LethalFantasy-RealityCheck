@@ -145,7 +145,7 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
     interval; the staring meter (`StaringMeter`, `StareZoomStrength`,
     `StareDialogue`, `StareGrowth`) and the reset switches
     (`ResetAchievements`, `ResetStaringStats`); the measuring tape (`HoloTape`,
-    `HoloTapeKey`), a real-size building beside her (`HoloTapeBuilding`), you at her size (`HoloTableKey`), the line-up
+    `HoloTapeKey`), a real-size building beside her (`HoloTapeBuilding`), you at her size (`HoloTableKey`, its globe: `HoloTableThrow`), the line-up
     (`LineupKey`) and the level report (`LevelReport`)
   - `[General] Heights` – Real (default), GameAndReal or Game
   - `[PausePanel] Show`, `SizeTape`
@@ -193,6 +193,8 @@ src/RealityCheck/Climate.cs     Air temperature per map, time and environment
 src/RealityCheck/Wind.cs        Wind from her movement and breath, her warmth
 src/RealityCheck/HoloScale.cs   Holographic measuring tape
 src/RealityCheck/HoloBuilding.cs Real-size building beside her
+src/RealityCheck/HoloGlobe.cs   Small Earth with the path of her throw
+src/RealityCheck/HoloSolar.cs   How far her throw gets once it leaves the Earth
 src/RealityCheck/GroundMath.cs  Soil and rock mechanics, floating
 src/RealityCheck/HoloTable.cs   You at her size (its shapes: HoloModels.cs)
 src/RealityCheck/LevelReport.cs Mission report
