@@ -52,6 +52,8 @@ namespace RealityCheck
         public double FootLength, FootWidth, SoleArea, FingerWidth, StepLength, EyeHeight;
         public double GroundPressurePa;
         public double ShoeInsulation, ShoeSweat = 1;   // set by Footwear.Apply
+        public double ShoeArea = 1, ShoeLift;          // share of the sole on flat ground; how high the heel or the teeth hold the rest, m
+        public bool ShoeStep;
         public string ShoeName = "bare feet";
         public double LiftRealKg, LiftFantasyKg;
         public double WalkSpeedReal, WalkSpeedFantasy, SlowMotion;
@@ -127,42 +129,6 @@ namespace RealityCheck
         }
 
         public static double PlayerThrowRange => PlayerThrowSpeed * PlayerThrowSpeed / G;
-
-        /// <summary>Simplified ground profile: (bottom depth m, allowable bearing Pa, en, hu).</summary>
-        public static readonly (double depth, double bearing, string en)[] Ground =
-        {
-            (0.3, 50e3, "topsoil"),
-            (3, 200e3, "firm clay"),
-            (20, 600e3, "dense gravel"),
-            (60, 3e6, "weathered rock"),
-            (double.PositiveInfinity, 150e6, "granite bedrock"),
-        };
-
-        // Terzaghi bearing capacity of a medium-dense soil (φ ≈ 30°): it grows with the width of the
-        // foot (more soil carries it) and with the depth it has sunk (soil above holds it down).
-        public const double SoilWeight = 18_000;   // N/m³
-        public const double NGamma = 15.7, Nq = 18.4;
-        public const double BedrockDepth = 60;
-
-        /// <summary>
-        /// How deep a foot of this width sinks at this pressure (continuous), and the layer it stops in.
-        /// Layer -1 = even the granite bedrock is crushed.
-        /// </summary>
-        public static (double depth, int layer) SinkDepth(double pressurePa, double footWidth)
-        {
-            double widthPart = 0.5 * SoilWeight * footWidth * NGamma;
-            double depth = Math.Max(0, (pressurePa - widthPart) / (SoilWeight * Nq));
-            if (depth >= BedrockDepth)
-            {
-                if (pressurePa > GraniteStrengthMPa * 1e6) return (double.PositiveInfinity, -1);
-                return (BedrockDepth, Ground.Length - 1);   // stopped on the bedrock
-            }
-            int layer = 0;
-            while (layer < Ground.Length - 1 && depth > Ground[layer].depth) layer++;
-            return (depth, layer);
-        }
-
-        public (double depth, int layer) SinkDepth() => SinkDepth(GroundPressurePa, FootWidth);
 
         public double AnkleHeight => 0.039 * Height;
         public double KneeHeight => 0.335 * Height;   // (measured on the game's models, 2026-12-03)

@@ -193,6 +193,7 @@ src/RealityCheck/Climate.cs     Air temperature per map, time and environment
 src/RealityCheck/Wind.cs        Wind from her movement and breath, her warmth
 src/RealityCheck/HoloScale.cs   Holographic measuring tape
 src/RealityCheck/HoloBuilding.cs Real-size building beside her
+src/RealityCheck/GroundMath.cs  Soil and rock mechanics, floating
 src/RealityCheck/HoloTable.cs   You at her size (its shapes: HoloModels.cs)
 src/RealityCheck/LevelReport.cs Mission report
 src/RealityCheck/Clothes.cs     Weight of her outfit and shoes

@@ -560,9 +560,8 @@ namespace RealityCheck
             }
 
             // Footprint filled by rain.
-            var (depth, layer) = s.SinkDepth();
-            double pond = s.SoleArea * depth;
-            if (layer >= 0 && pond >= 1)
+            double depth = s.SinkDepth().depth, pond = s.SoleArea * depth;
+            if (pond >= 1)
                 t.Add($"After rain, one of her footprints holds {Fmt.Lake(pond)}.");
 
             // Seen from afar.
@@ -660,9 +659,8 @@ namespace RealityCheck
             if (k >= 5)
             {
                 double reach = 1.37 * h;
-                var (tipDepth, tipLayer) = SizeStats.SinkDepth(s.GroundPressurePa / 0.35, s.FootWidth);
-                string sink = tipLayer < 0 ? " – but on her toes she'd punch through the bedrock."
-                    : tipDepth >= 0.1 ? $" – on her toes she'd sink {Fmt.Length(tipDepth, u)} into the ground." : ".";
+                double tipDepth = SizeStats.SinkDepth(s.GroundPressurePa / 0.35, s.FootWidth * Math.Sqrt(0.35)).depth;
+                string sink = tipDepth >= 0.1 ? $" – on her toes she'd sink {Fmt.Length(tipDepth, u)} into the ground." : ".";
                 t.Add($"Stretching up on tiptoe she reaches {Fmt.Length(reach, u)} – {Fmt.LikeHeight(reach)}" +
                       (reach > 12_000 && h <= 12_000 ? ", fingertips above the thunderclouds" : "") + sink);
             }

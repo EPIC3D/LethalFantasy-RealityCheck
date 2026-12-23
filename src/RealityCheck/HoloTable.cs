@@ -271,6 +271,40 @@ namespace RealityCheck
                         tl.color = TapeCol;
                     }
                 }
+                if (YouHeight * Plugin.PlayerScale() / k <= 0.002) Hair();
+                // you are a speck to her: one of her hairs left of the tape, as thick as it really is to you
+                void Hair()
+                {
+                    double you = YouHeight * Plugin.PlayerScale();
+                    float wide = (float)(HairWidth * k / Plugin.PlayerScale());   // the table is scaled with you: there you are always 1.7 m
+                    float r = wide / 2, length = Mathf.Max(2.3f, 2 * wide);
+                    Vector3 o = start - side * (gap * 1.5f + 0.6f + 2 * r);
+                    const int rings = 16, around = 12;
+                    Vector3 P(int ring, int i, float swell)
+                    {
+                        float a = i * 2 * Mathf.PI / around, y = length * ring / rings, bend = 0.06f * Mathf.Sin(y * 1.8f), s = r * swell;
+                        return o + (side * (r + bend + Mathf.Cos(a) * s) + Vector3.up * y + fwd * (Mathf.Sin(a) * s));
+                    }
+                    Color face = SoleCol, thin = SoleCol; face.a = 0.1f; thin.a = 0.5f;
+                    float keep = thick; thick = 0.003f;
+                    // a hair is covered in scales, like a stack of cups: each ring swells a little to its rim
+                    for (int j = 0; j < rings; j++)
+                        for (int i = 0; i < around; i++)
+                        {
+                            Vector3 a = P(j, i, 1), b = P(j, i + 1, 1), d = P(j + 1, i + 1, 1.08f), e = P(j + 1, i, 1.08f);
+                            foreach (var p in new[] { a, b, d, a, d, e }) { faces.Add(v.Count); v.Add(p); c.Add(face); }
+                            if (j == 0) Line(a, b, SoleCol);
+                            if (j == rings - 1) Line(e, d, SoleCol); else Line1(e, d, thin);
+                            if (i % (around / 2) == 0) Line(a, e, SoleCol);
+                        }
+                    thick = keep;
+                    var hl = Label(li++);
+                    hl.transform.localScale = Vector3.one * 0.08f;
+                    hl.transform.rotation = flat;
+                    hl.transform.position = o + side * r - fwd * (r + 0.12f) + Vector3.up * lift;
+                    hl.text = $"One hair of hers: {Fmt.Length(HairWidth * k, u)} thick\n<size=70%><alpha=#CC>to her it is {Fmt.Length(HairWidth, u)}, and you are {Fmt.Length(you / k, u)} tall";
+                    hl.color = SoleCol;
+                }
                 // the clouds she has her head in or above; at this size your eyes are at the height of hers
                 if (hm >= LowFrom) Clouds(HoloModels.Cumulus, "Low clouds", LowFrom, LowTo);
                 if (hm >= HighFrom) Clouds(HoloModels.Cirrus, "Cirrus clouds", HighFrom, HighTo);
@@ -330,6 +364,7 @@ namespace RealityCheck
             new Vector2(-0.11f, -0.32f), new Vector2(-0.11f, -0.43f), new Vector2(-0.07f, -0.49f),
         };
 
+        private const double HairWidth = 0.00007;   // m, as on the pause page
         private const double YouHeight = 1.70;   // the player's body: the camera sits 1.58 m above the ground, eyes are ~0.93 of a person's height
 
         private void Sole1(Vector3 c0, float fl, bool left)
