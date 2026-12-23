@@ -22,7 +22,7 @@ without shoes or hats, and scales them to their natural heights (Akipo 1.62–1.
 They then stand plausibly beside the 2.08 m door outline and the player's 1.58 m eye line.
 
 ## Consequences
-- Real height ≈ game height × **0.62**. This is about 18.7 real metres per scale unit instead of 30.
+- Real height ≈ game height × **0.62**. This is about 18.3–19.4 real metres per scale unit instead of 30.
 - Examples:
   - a game "90 m" is ~56 m;
   - the game's minimum at the start of a mission (90 m) is ~56 m;
@@ -31,8 +31,10 @@ They then stand plausibly beside the 2.08 m door outline and the player's 1.58 m
 - Weights computed from the game number are about 4× too large, because they scale with the cube (1.6³).
 
 ## What RealityCheck does now
-- `TrueScale.cs` holds her standing height per scale unit: Akipo 18.7, Solana 18.3, Selena 18.35. Until 0.6.0 it was
-  measured in the game, which went wrong when she leaned, sat or was lifted (11.5 … 19.4 for Akipo, 17.1 for Solana).
+- `TrueScale.cs` holds her standing height per scale unit: Akipo 19.35, Solana 18.3, Selena 18.35
+  (whole barefoot models, F9 log of 2026-12-23). Until 0.6.0 it was
+  measured in the game, which depended on her footwear: with heels the legs or feet are parts named after the shoe and were left out
+  (11.5 for Akipo, 17.1 for Solana).
   Check them again if the game changes its models.
 - `[General] Heights`:
   - `Game` shows the game's number only;
