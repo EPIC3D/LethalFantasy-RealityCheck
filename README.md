@@ -55,7 +55,8 @@ the game's settings for every installed BepInEx plugin.
   of her (down to her toes) to read its numbers.
 - **You at her size** (key J): the well-known things she has outgrown as small
   holograms on the ground in front of you, shrunk the way she sees them, each
-  over the outline of her sole, with a 2 m tape.
+  over the outline of her sole, with a 2 m tape. From about 280 m a small
+  Earth stands beside them, with her throw over it.
 - **Line-up** (key F9): copies of the giantesses at their natural size,
   barefoot, beside you with a tape, a house door and your eye level.
 - **Delayed quakes:** her far steps are seen first, then the ground shakes,

@@ -32,6 +32,7 @@ namespace RealityCheck
             new float[] { 173,-35, 178,-38, 167,-46 },
         };
         private const float MidLon = 15, TiltDeg = 18;   // what faces you
+        private static readonly Color Quake = new Color(1f, 0.6f, 0.2f, 1f);
         private static readonly Color Sea = new Color(0.45f, 0.95f, 1f, 1f), Land = new Color(0.55f, 1f, 0.6f, 1f);
 
         private static Vector3 On(float lon, float lat)
@@ -93,7 +94,9 @@ namespace RealityCheck
 
         /// <summary>A throw, from the left to the right over the side that faces you.</summary>
         /// <param name="path">the flight: angle turned around the Earth (rad) and distance from its middle (Earth radii)</param>
-        internal static void Path(List<(double angle, double r)> path, bool lands, Color Ball, Action<Vector3, Vector3, Color, bool> line)
+        /// <param name="sight">how far she sees from where she throws (Earth radii): the ring at the start</param>
+        /// <param name="quake">how far her step is felt from there (Earth radii), 0 = too small to draw</param>
+        internal static void Path(List<(double angle, double r)> path, bool lands, double sight, double quake, Color Ball, Action<Vector3, Vector3, Color, bool> line)
         {
             if (path.Count < 2) return;
             float tilt = 25 * Mathf.Deg2Rad;
@@ -102,13 +105,13 @@ namespace RealityCheck
                 float a = (float)angle - 0.9f;
                 return new Vector3(Mathf.Sin(a), Mathf.Cos(a) * Mathf.Sin(tilt), Mathf.Cos(a) * Mathf.Cos(tilt)) * (float)r;
             }
-            void Ring(Vector3 at, float size)
+            void Ring(Vector3 at, float size, Color col)
             {
                 Vector3 up = at.normalized, u = Vector3.Cross(up, Vector3.up).normalized, w = Vector3.Cross(up, u);
-                for (int i = 0; i < 12; i++)
+                for (int i = 0; i < 24; i++)
                 {
-                    float a = i * Mathf.PI / 6, b = (i + 1) * Mathf.PI / 6;
-                    line(at + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * size, at + (u * Mathf.Cos(b) + w * Mathf.Sin(b)) * size, Ball, true);
+                    float a = i * Mathf.PI / 12, b = (i + 1) * Mathf.PI / 12;
+                    line(at + (u * Mathf.Cos(a) + w * Mathf.Sin(a)) * size, at + (u * Mathf.Cos(b) + w * Mathf.Sin(b)) * size, col, true);
                 }
             }
             for (int i = 1; i < path.Count; i++)
@@ -117,9 +120,10 @@ namespace RealityCheck
                 Vector3 a = At(path[i - 1].angle, path[i - 1].r), b = At(path[i].angle, path[i].r);
                 line(a, b, Ball, true);
             }
-            Ring(At(0, 1), 0.02f);
+            Ring(At(0, 1) * Mathf.Cos((float)sight), Mathf.Sin((float)sight), Ball);
+            if (quake > 0) Ring(At(0, 1) * Mathf.Cos((float)quake), Mathf.Sin((float)quake), Quake);
             Vector3 end = At(path[path.Count - 1].angle, path[path.Count - 1].r);
-            if (lands) Ring(end, 0.045f);
+            if (lands) Ring(end, 0.045f, Ball);
             else
             {
                 // an arrow: gone

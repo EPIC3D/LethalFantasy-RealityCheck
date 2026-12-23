@@ -70,7 +70,7 @@ namespace RealityCheck
                 $"{Hud(n)}'s steps shake like an M{s.StepMagnitude:0.0} quake – felt {Fmt.Length(s.StepFeltDistance, u)} away."),
             ["AKIPO_DIALOGUE_TITLE_RANDOM_10"] = ("Akipo", (n, s, u) => s.Height * 0.335 >= 11_000
                 ? $"Even the deepest ocean trench (11 km) wouldn't reach {Hud(n)}'s knees."
-                : $"The average ocean (3.7 km deep) would reach {Hud(n)}'s {BodyLevel(3700 / s.Height)}."),
+                : $"The open ocean (4 km deep on average) would reach {Hud(n)}'s {BodyLevel(SizeStats.OpenOcean / s.Height)}."),
             ["BLUETWIN_DIALOGUE_TITLE_RANDOM_10_1"] = ("Selena", (n, s, u) =>
             {
                 // Toppling over: her head hits at ~√(3·g·h); the head is ~8% of her mass, ~13% of her height wide.
@@ -185,7 +185,7 @@ namespace RealityCheck
             m < 1_000 ? "below the clouds" : m < 2_500 ? "among fluffy cumulus clouds" : m < 6_000 ? "in the middle cloud layer"
             : m < 12_000 ? "among icy cirrus clouds" : "above all clouds";
 
-        private static string BodyLevel(double fraction) =>
+        internal static string BodyLevel(double fraction) =>
             fraction < 0.05 ? "ankles" : fraction < 0.33 ? "shins" : fraction < 0.55 ? "thighs" : fraction < 0.7 ? "waist"
             : fraction < 0.87 ? "chest" : fraction < 1 ? "chin" : "head – she'd be underwater";
     }
