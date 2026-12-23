@@ -37,7 +37,7 @@ namespace RealityCheck
         internal static ConfigEntry<float> AkipoHeight, AkipoMass, RedHeight, RedMass, BlueHeight, BlueMass;
         internal static ConfigEntry<float> PlayerHeight, PlayerMass;
         internal static ConfigEntry<float> AkipoBust, RedBust, BlueBust;
-        internal static ConfigEntry<bool> LevelReportOn, HoloScaleOn, HoloBuildingOn, QuakeDelayOn, PauseRulerOn;
+        internal static ConfigEntry<bool> LevelReportOn, HoloScaleOn, HoloBuildingOn, HoloThrowOn, QuakeDelayOn, PauseRulerOn;
         internal static ConfigEntry<float> QuakeWaveSpeed;
         internal static ConfigEntry<KeyCode> HoloKey, HoloTableKey, LineupKey;
 
@@ -71,6 +71,7 @@ namespace RealityCheck
             HoloScaleOn = Config.Bind("HUD", "HoloTape", false, "A holographic measuring tape beside the giantess you look at: her height, metre ticks and the well-known heights she has reached.");
             LineupKey = Config.Bind("HUD", "LineupKey", KeyCode.F9, "Line-up: copies of the giantesses in the level at their natural size (the configured heights, barefoot, no hat) stand beside you with a measuring tape. Press again to remove them (None = off).");
             HoloBuildingOn = Config.Bind("HUD", "HoloTapeBuilding", true, "With the holographic tape (H) and you at her size (J) both on: the building closest to her height stands beside her as a hologram, at its real size.");
+            HoloThrowOn = Config.Bind("HUD", "HoloTableThrow", true, "Beside you at her size (J): a small Earth with the path of her fantasy throw over it, once she throws farther than 100 km.");
             HoloTableKey = Config.Bind("HUD", "HoloTableKey", KeyCode.J, "You at her size: the well-known things she has outgrown as small holograms in front of you, shrunk the way she sees them (press again to switch off; None = off).");
             HoloKey = Config.Bind("HUD", "HoloTapeKey", KeyCode.H, "Key that switches the holographic measuring tape on and off (None = settings only).");
             LevelReportOn = Config.Bind("HUD", "LevelReport", true, "When the mission is complete, a report in the middle of the screen: how big she grew, her steps, stomps, jumps and strongest quake, how far you walked, the coldest and hottest you felt.");

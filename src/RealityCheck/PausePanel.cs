@@ -514,6 +514,9 @@ namespace RealityCheck
             Line(sb, "Can lift", RF(Fmt.Mass(s.LiftRealKg, u), Fmt.LikeMass(s.LiftRealKg), Fmt.Mass(s.LiftFantasyKg, u), Fmt.LikeMass(s.LiftFantasyKg)));
             Line(sb, "Strength ratio", $"{Fmt.Num(100 / s.K)}% <color={Dim}>of a normal woman, for her own weight (real)</color>");
             Line(sb, "Walking", RF(Fmt.Speed(s.WalkSpeedReal, u), Fmt.LikeSpeed(s.WalkSpeedReal), Fmt.Speed(s.WalkSpeedFantasy, u), Fmt.LikeSpeed(s.WalkSpeedFantasy)));
+            Line(sb, "Around the Earth", $"{Fmt.Round(s.StepsRoundEarth)} steps, " + RealFantasy(Duration(SizeStats.EarthRound / s.WalkSpeedReal), Duration(SizeStats.EarthRound / s.WalkSpeedFantasy)));
+            Line(sb, "In an hour", RealFantasy(Fmt.Length(s.WalkSpeedReal * 3600, u), Fmt.Length(s.WalkSpeedFantasy * 3600, u)));
+            Note(sb, "walking non-stop, oceans included");
             sb.Append('\n');
         }
 
@@ -554,18 +557,25 @@ namespace RealityCheck
             Line(sb, "You to her", $"{Fmt.Length(h, u)} <color={Dim}>~{Fmt.LikeLength(h)}</color>");
             Line(sb, "Your weight", $"{Fmt.Mass(m, u)} <color={Dim}>~{Fmt.LikeMass(m)}</color>");
             Line(sb, "Her finger", $"{Fmt.Length(s.FingerWidth, u)} <color={Dim}>~{Fmt.LikeLength(s.FingerWidth)}</color>");
-            Line(sb, "Fits under sole", $"{Fmt.Round(s.SoleArea / (0.45 * 0.3))} people");
-            // Spotting you: a person notices something ~3 arcmin big. Her eye is k× bigger with cells like ours,
-            // so it sees up to k× sharper – but air shimmer blurs everything below ~1 arcsec (so ~0.05 arcmin to notice).
+            Line(sb, "Fits under sole", $"{Fmt.Round(s.SoleArea / (0.135 * ph * ph / (1.75 * 1.75)))} people");
+            // Detection: something still catches the eye at ~3 arcmin, something moving at ~1 (motion draws attention); below
+            // that it is lost. A bigger eye of the same shape is not sharper: the flaws of its lens grow with it, the blur
+            // stays the same angle (only the image is brighter).
+            const double Still = 3, Moving = 1, Arcmin = 3437.75;
+            string Notices(double a) => a >= Still ? $"<color={Bad}>yes, even if you stand still</color>" : a >= Moving ? $"<color={Warn}>only if you move</color>" : $"<color={Good}>no, not even if you move</color>";
             double? eyeD = SoundPage.EyeDistance(name);
             if (eyeD.HasValue)
             {
-                double arcmin = Plugin.YouHeight / eyeD.Value * 3437.75;
-                double need = Math.Max(3 / s.K, 0.05);
-                bool seen = arcmin >= need;
-                Line(sb, "Can she spot you?", (seen ? $"<color={Good}>yes</color>" : $"<color={Bad}>barely / no</color>") +
-                    $" <color={Dim}>you look {Fmt.Num(arcmin)} arcmin from {Fmt.Length(eyeD.Value, u)}; she needs {Fmt.Num(need)} arcmin – her bigger eye sees {Fmt.Num(Math.Min(s.K, 60))}× sharper than ours, until air shimmer limits it</color>");
+                double a = ph / eyeD.Value * Arcmin;
+                Line(sb, "Detects you?", Notices(a) + $" <color={Dim}>you look {Fmt.Num(a)} arcmin tall from {Fmt.Length(eyeD.Value, u)}</color>");
+                Note(sb, $"standing still she notices you up to {Fmt.Length(ph * Arcmin / Still, u)}, moving up to {Fmt.Length(ph * Arcmin / Moving, u)} (in the open, clear air)");
+                double react = s.ReactionTime, step = s.StepTimeReal;
+                Line(sb, "Reacts in", a < Moving ? $"<color={Dim}>never, she does not notice you</color>" :
+                    (react <= step ? $"<color={Good}>{Fmt.Time(react)}, in time to hold her foot</color>" : $"<color={Bad}>{Fmt.Time(react)}, after stepping on you</color>") + $" <color={Dim}>a step takes {Fmt.Time(step)}</color>");
+                Note(sb, $"real nerves and a real walk: from her eyes through her brain to her foot at {SizeStats.NerveSpeed:0} m/s, however big she is; in the game her nerves are faster to match (fantasy)");
             }
+            double held = ph / (0.25 * s.K) * Arcmin;
+            Line(sb, "Held to her eye", Notices(held) + $" <color={Dim}>{Fmt.Num(held)} arcmin from {Fmt.Length(0.25 * s.K, u)}, as close as she can focus</color>");
             Line(sb, "Her blow", RF(Fmt.Speed(s.BlowWindReal, u), Fmt.Wind(s.BlowWindReal), Fmt.Speed(s.BlowWindFantasy, u), Fmt.Wind(s.BlowWindFantasy)));
             Note(sb, $"from arm's length – fantasy feels like {Fmt.Wind(s.BlowWindFantasy)}, real like {Fmt.Wind(s.BlowWindReal)}");
             Line(sb, "Step felt", $"M {s.StepMagnitude:0.0}, felt {Fmt.Length(s.StepFeltDistance, u)} " + Ex(Fmt.QuakeWord(s.StepMagnitude)));
@@ -585,8 +595,8 @@ namespace RealityCheck
             // Hips: width ~22% of height, circumference ~59%; pelvis region ~12.5% of body mass.
             double hipW = 0.22 * s.Height, hipC = 0.59 * s.Height, hipKg = 0.125 * s.Mass;
             Pair(sb, "Hips", Fmt.LikeLength(hipW), Fmt.LikeMass(hipKg), $"{Fmt.Length(hipW, u)} wide · {Fmt.Length(hipC, u)} around · {Fmt.Mass(hipKg, u)}");
-            // Anime proportions: big eyes (~5 cm wide on a 1.62 m girl), small mouth (~4 cm).
-            double eyeW = 0.031 * s.Height, eyeKg = 0.0075 * s.K * s.K * s.K, mouthW = 0.025 * s.Height;
+            // Anime proportions: big eyes (~5 cm wide on a 1.62 m girl, the eyeball ~80% of that as with us), small mouth (~4 cm).
+            double eyeW = 0.031 * s.Height, eyeKg = 1000 * Math.PI / 6 * Math.Pow(0.8 * eyeW, 3), mouthW = 0.025 * s.Height;
             Pair(sb, "Eye (each)", Fmt.LikeLength(eyeW), Fmt.LikeMass(eyeKg), $"{Fmt.Length(eyeW, u)} wide · {Fmt.Mass(eyeKg, u)}");
             // Her mouth wide open (a yawn): ~4 cm wide, ~4.5 cm high at natural size – as an opening you know.
             double openW = 0.04 * s.K, openH = 0.045 * s.K;
@@ -808,12 +818,12 @@ namespace RealityCheck
             Line(sb, "Pores", $"{Fmt.Length(pore, u)} wide <color={Dim}>~{Fmt.LikeLength(pore)}</color>");
             Line(sb, "Fine hairs", $"{HairLike(0.00003 * k)} <color={Dim}>{Fmt.Length(0.00003 * k, u)} thick, {Fmt.Length(0.002 * k, u)} long</color>");
             // One hair from her head: 0.07 mm thick, ~60 cm long, holds ~100 g (strength ∝ cross-section, k²).
-            double hairD = 0.00007 * k, hairL = 0.6 * k;
+            double hairD = 0.00007 * k, hairL = SizeStats.HairLength * k;
             double hairKg = 1300 * Math.PI * hairD * hairD / 4 * hairL;
             double holdsKg = 0.1 * k * k;
             Line(sb, "One hair", $"{HairLike(hairD)} <color={Dim}>{Fmt.Length(hairD, u)} thick, {Fmt.Length(hairL, u)} long, {Fmt.Mass(hairKg, u)}</color>");
             // All her hair (back-length, ~100 000 hairs of ~60 cm) laid end to end, and its weight.
-            double allHairL = 100_000 * hairL, allHairKg = 100_000 * hairKg;
+            double allHairL = s.AllHair, allHairKg = SizeStats.Hairs * hairKg;
             Note(sb, $"all her hair end to end: {Fmt.Length(allHairL, u)} ({Fmt.LikeLength(allHairL)}), {Fmt.Mass(allHairKg, u)} ~{Fmt.LikeMass(allHairKg)}");
             // Long enough to wrap things: the Moon's equator is 10 921 km, the Earth's 40 075 km.
             const double MoonRound = 10_921_000, EarthRound = 40_075_000, ToMoon = 384_400_000;
@@ -1016,7 +1026,7 @@ namespace RealityCheck
             Line(sb, "Dry cooling", $"{Power(s.NonEvapW)} " + Ex(Fmt.LikePower(s.NonEvapW)));
             // How she feels in her surroundings: the map air at her mid-height (thin, maybe cold) vs. her heat.
             double midAir = Climate.TempAt(s.Height / 2);
-            double dryHere = SizeStats.NonEvapWm2 * s.SurfaceArea * Math.Sqrt(SizeStats.PressureRatio(s.Height / 2)) * Math.Max(0, SizeStats.NormalSkinC - midAir) / (SizeStats.NormalSkinC - 15);
+            double dryHere = SizeStats.NonEvapWm2 * s.SurfaceArea * Math.Sqrt(SizeStats.DensityRatio(s.Height / 2)) * Math.Max(0, SizeStats.NormalSkinC - midAir) / (SizeStats.NormalSkinC - 15);
             Line(sb, "She feels", $"air {Fmt.Temp(midAir, u)} at her middle " + Ex($"{Comfort(s.NetHeat(r), dryHere, s.MaxEvapW)} (R) / {Comfort(s.NetHeat(f), dryHere, s.MaxEvapW)} (F)"));
             sb.AppendLine();
 
@@ -1077,7 +1087,7 @@ namespace RealityCheck
         /// <summary>Throw distance as an example, or the orbit text for very fast throws.</summary>
         /// <summary>Distance with air as an example, or where it goes once out of the air.</summary>
         private static string DragLike((double range, double exit) r) =>
-            double.IsInfinity(r.range) ? (SizeStats.Fate(r.exit) ?? "space, falls back") : Fmt.LikeLength(r.range);
+            double.IsInfinity(r.range) ? SizeStats.Fate(r.exit) : Fmt.LikeLength(r.range);
 
         private static string ThrowLike(double v, double range) =>
             SizeStats.Fate(v) ?? Fmt.LikeLength(range);
@@ -1150,7 +1160,9 @@ namespace RealityCheck
             var dr = SizeStats.ThrowWithDrag(s.ThrowSpeedReal, s.BallSize, s.BallKg, s.ReleaseHeight);
             var df = SizeStats.ThrowWithDrag(s.ThrowSpeedFantasy, s.BallSize, s.BallKg, s.ReleaseHeight);
             Line(sb, "Throw (with air)", RF(SizeStats.DragResult(dr, u), DragLike(dr), SizeStats.DragResult(df, u), DragLike(df)));
-            Line(sb, "Impact", RF(HudPanel.Tnt(s.ImpactRealTnt), Fmt.LikeEnergy(s.ImpactRealTnt), HudPanel.Tnt(s.ImpactFantasyTnt), Fmt.LikeEnergy(s.ImpactFantasyTnt)));
+            double Hit(double v) => 0.5 * s.BallKg * v * v / SizeStats.TntJoulePerTon;   // it also falls from her height
+            bool gone = double.IsInfinity(df.range);
+            Line(sb, "Impact", RF(Fmt.Tnt(Hit(dr.exit)), Fmt.LikeEnergy(Hit(dr.exit)), gone ? "never lands" : Fmt.Tnt(Hit(df.exit)), gone ? "never lands" : Fmt.LikeEnergy(Hit(df.exit))));
             sb.Append('\n');
 
             Section(sb, "IF SHE THREW YOU (you stay normal size)");
@@ -1169,7 +1181,7 @@ namespace RealityCheck
 
             Section(sb, "AIR DRAG");
             double realLoss = 1 - s.ThrowRangeRealDrag / Math.Max(1e-9, s.ThrowRangeReal);
-            double fanLoss = double.IsInfinity(df.range) || s.ThrowSpeedFantasy >= SizeStats.OrbitalSpeed ? 0 : 1 - df.range / Math.Max(1e-9, s.ThrowRangeFantasy);
+            double fanLoss = gone || s.ThrowSpeedFantasy >= SizeStats.OrbitalSpeed ? 0 : 1 - df.range / Math.Max(1e-9, s.ThrowRangeFantasy);
             double youLoss = 1 - SizeStats.PlayerThrowRangeDrag / SizeStats.PlayerThrowRange;
             Line(sb, "Air drag takes", RealFantasy($"{Fmt.Num(realLoss * 100)}%", $"{Fmt.Num(fanLoss * 100)}%"));
             Note(sb, $"of its range to air drag – yours loses {Fmt.Num(youLoss * 100)}%");
@@ -1238,7 +1250,6 @@ namespace RealityCheck
                 Verdict(bp < 300, b * (300 - SizeStats.BaseDiastolicDriveMmHg) / (bp - SizeStats.BaseDiastolicDriveMmHg) * s.K, u) +
                 $" <color={Dim}>needs {Fmt.Num(bp)} mmHg (human 120, giraffe 300)</color>");
 
-            double cooling = SizeStats.MaxCoolingWm2 * Math.Max(0.05, s.AirCoolingFactor);
             Line(sb, "Body heat",
                 Verdict(s.ExcessHeatW(s.HeatRealW) <= 0, OverheatHeight(s), u) +
                 $" <color={Dim}>(F) every cell like ours; same model as the HEAT page</color>");
@@ -1247,6 +1258,8 @@ namespace RealityCheck
             Line(sb, "Nerve delay",
                 $"{Fmt.Time(s.NerveDelay)} <color={Dim}>(human {Fmt.Time(0.9 * b / SizeStats.NerveSpeed)})</color>");
             Note(sb, Lag(s.NerveDelay));
+            Line(sb, "Brain power", RF(Power(s.BrainRealW), Fmt.LikePower(s.BrainRealW), Power(s.BrainFantasyW), Fmt.LikePower(s.BrainFantasyW)));
+            Note(sb, $"ours runs on {SizeStats.BrainW:0} W; one signal from the front of her brain to the back takes {Fmt.Time(s.BrainCrossing)}");
             Line(sb, "Voice",
                 (s.VoiceHz < 20 ? $"<color={Bad}>infrasound</color> <color={Dim}>{Fmt.Num(s.VoiceHz)} Hz</color>" : $"{Fmt.Num(s.VoiceHz)} Hz"));
             Line(sb, "Real motion", $"{Fmt.Num(s.SlowMotion)}× slower");

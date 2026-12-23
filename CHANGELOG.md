@@ -15,6 +15,9 @@ Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; Le
 - The next thing she will outgrow stands at the end of the row, in gold.
 - When you are a speck to her (under 2 mm): one of her hairs, as thick
   as it really is beside you.
+- Her throw over a small Earth (`[HUD] HoloTableThrow`), once her fantasy throw
+  goes farther than 100 km, or where it goes when it leaves the Earth. All her
+  hair, end to end, is wound around it, and footprints show an hour's walk.
 - The whole table shrinks with you (shrink house, enchantments) and comes along
   into the house. When she is tiny too, the factor and "you" are right.
 
@@ -26,6 +29,18 @@ next to her as a hologram, at its real size.
   only until they are buried, and no more "through bedrock": rock gets stronger
   with depth, so she always stops. Also how deep she would float in quicksand
   or lava. See docs/SCIENCE.md.
+- Throws: her real throw is only as fast as ours at any size (muscles do work in
+  proportion to mass, as for the jump) – it was far too strong. Long throws
+  follow the round Earth, and the impact counts the fall from her height.
+- "Detects you?" replaces "Can she spot you?": even standing still, only if you
+  move, or not at all; also held to her eye. Her bigger eye is not sharper than
+  ours any more: the flaws of its lens grow with it.
+- "Reacts in": how long until her foot could stop once she sees you. With real
+  nerves she notices you only after stepping on you, from about 300 m up.
+- "Brain power": what her brain runs on, and how long a signal takes across it.
+- Air pressure and density follow the standard atmosphere (at 14 km 14%, not 19%).
+- Fixes: weight of her eye, one shadow length everywhere (the game's own sun),
+  the ground facts agree with the new sinking.
 - New height examples: a wine bottle, a stool, a giraffe, a lighthouse and
   Mount St. Helens; the chair now counts with its back (0.9 m) and replaces the
   table.
