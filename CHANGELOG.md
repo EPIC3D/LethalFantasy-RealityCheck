@@ -50,7 +50,8 @@ next to her as a hologram, at its real size.
 - New height examples: a wine bottle, a stool, a giraffe, a lighthouse and
   Mount St. Helens; the chair now counts with its back (0.9 m) and replaces the
   table.
-- Fix: her true height is only kept from a plausible, confirmed measurement.
+- Fix: her true height was sometimes up to a third off, when it was measured while
+  she leaned, sat or was lifted. Now fixed numbers per character.
 - Fix: with Manabound, the size bar keeps the real height and weight below 24 m.
 
 ## 0.6.0 – True scale, you at her size, line-up
