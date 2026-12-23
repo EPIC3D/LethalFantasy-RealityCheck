@@ -119,6 +119,12 @@ namespace RealityCheck
         public const double EarthRound = 2 * Math.PI * EarthRadius;
         public double StepsRoundEarth => EarthRound / StepLength;
 
+        /// <summary>Average depth (m) beyond the shelf, where the sea floor drops: all oceans 3 690 m, less the ~9% that is shelf, ~130 m deep.</summary>
+        public const double OpenOcean = 4_000;
+
+        /// <summary>How high the water piles up against her legs as she wades at her real walking speed (v²/2g).</summary>
+        public double WakeHeight => WalkSpeedReal * WalkSpeedReal / (2 * G);
+
         public const double BrainW = 20;            // resting power of a human brain
         public const double BrainLength = 0.15;     // m, front to back
         public const double ThinkTime = 0.2;        // s, the chemistry between the cells and the muscle: the same at any size

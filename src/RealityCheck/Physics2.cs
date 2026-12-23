@@ -91,6 +91,13 @@ namespace RealityCheck
         /// <param name="path">when given, gets the flight: angle turned around the Earth (rad), distance from its middle (Earth radii)</param>
         public static (double range, double speed, double time) Fly(double v0, double k, double cd, double cdFast, double release, List<(double angle, double r)> path = null)
         {
+            // the panels ask for the same few throws again and again while her size stays the same
+            var key = (v0, k, cd, cdFast, release);
+            if (flown.TryGetValue(key, out var known))
+            {
+                if (path != null) Shot(v0, known.deg, k, cd, cdFast, release, path);
+                return known.best;
+            }
             (double range, double speed, double time) best = (0, 0, 0);
             double at = 0;
             for (double deg = 0; deg <= 45; deg += 2.5)
@@ -98,9 +105,13 @@ namespace RealityCheck
                 var f = Shot(v0, deg, k, cd, cdFast, release, null);
                 if (f.range > best.range || double.IsInfinity(f.range) && f.speed > best.speed) { best = f; at = deg; }   // if it leaves: the fastest way out
             }
+            if (flown.Count >= 64) flown.Clear();
+            flown[key] = (best, at);
             if (path != null) Shot(v0, at, k, cd, cdFast, release, path);
             return best;
         }
+        private static readonly Dictionary<(double, double, double, double, double), ((double range, double speed, double time) best, double deg)> flown =
+            new Dictionary<(double, double, double, double, double), ((double, double, double), double)>();
 
         private static (double range, double speed, double time) Shot(double v0, double deg, double k, double cd, double cdFast, double release, List<(double angle, double r)> path)
         {

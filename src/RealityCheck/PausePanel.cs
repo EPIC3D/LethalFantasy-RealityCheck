@@ -516,7 +516,17 @@ namespace RealityCheck
             Line(sb, "Walking", RF(Fmt.Speed(s.WalkSpeedReal, u), Fmt.LikeSpeed(s.WalkSpeedReal), Fmt.Speed(s.WalkSpeedFantasy, u), Fmt.LikeSpeed(s.WalkSpeedFantasy)));
             Line(sb, "Around the Earth", $"{Fmt.Round(s.StepsRoundEarth)} steps, " + RealFantasy(Duration(SizeStats.EarthRound / s.WalkSpeedReal), Duration(SizeStats.EarthRound / s.WalkSpeedFantasy)));
             Line(sb, "In an hour", RealFantasy(Fmt.Length(s.WalkSpeedReal * 3600, u), Fmt.Length(s.WalkSpeedFantasy * 3600, u)));
-            Note(sb, "walking non-stop, oceans included");
+            const double Ocean = SizeStats.OpenOcean;
+            bool wades = Ocean <= 0.87 * s.Height;   // her chin stays above the water
+            Note(sb, "walking non-stop, not slowed down by the water");
+            Line(sb, "Open ocean", (Ocean >= s.Height ? "over her head" : "up to her " + DialogueFacts.BodyLevel(Ocean / s.Height)) + (wades ? ", she walks across" : ", she has to swim") + $" <color={Dim}>{Fmt.Length(Ocean, u)} deep on average</color>");
+            Note(sb, "beyond the shallow shelf along the coasts, where the sea floor drops");
+            if (wades)
+            {
+                Line(sb, "Her wake", $"{Fmt.Length(s.WakeHeight, u)} high at her legs (R) <color={Dim}>a ripple to her, like {Fmt.Length(s.WakeHeight / s.K, u)} to you</color>");
+                double wave = System.Math.Sqrt(SizeStats.G * Ocean);   // a long wave in water this deep
+                Note(sb, $"it shrinks as it spreads, but still runs ahead as a tsunami at {Fmt.Speed(wave, u)}" + (wave > s.WalkSpeedReal ? $"; she walks at {Fmt.Speed(s.WalkSpeedReal, u)}, so it reaches the shore before her" : ""));
+            }
             sb.Append('\n');
         }
 

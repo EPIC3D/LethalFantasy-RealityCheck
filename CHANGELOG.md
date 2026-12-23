@@ -17,13 +17,16 @@ Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; Le
   as it really is beside you.
 - Her throw over a small Earth (`[HUD] HoloTableThrow`), once her fantasy throw
   goes farther than 100 km, or where it goes when it leaves the Earth. All her
-  hair, end to end, is wound around it, and footprints show an hour's walk.
+  hair, end to end, is wound around it, and footprints show an hour's walk; the ring
+  where the throw starts is as far as she can see, the orange one as far as her step is felt.
 - The whole table shrinks with you (shrink house, enchantments) and comes along
   into the house. When she is tiny too, the factor and "you" are right.
 
 **A building beside her** (`[HUD] HoloTapeBuilding`): with the holographic tape
 (H) and you at her size (J) both on, the building closest to her height stands
 next to her as a hologram, at its real size.
+
+**Numbers and pages**
 
 - Sinking is calculated anew: soil and rock mechanics layer by layer, thin heels
   only until they are buried, and no more "through bedrock": rock gets stronger
@@ -37,6 +40,9 @@ next to her as a hologram, at its real size.
   ours any more: the flaws of its lens grow with it.
 - "Reacts in": how long until her foot could stop once she sees you. With real
   nerves she notices you only after stepping on you, from about 300 m up.
+- "Open ocean": how far up it would reach on her (average depth beyond the
+  shallow shelf), and whether she could walk across;
+  "Her wake": the wave at her legs as she does.
 - "Brain power": what her brain runs on, and how long a signal takes across it.
 - Air pressure and density follow the standard atmosphere (at 14 km 14%, not 19%).
 - Fixes: weight of her eye, one shadow length everywhere (the game's own sun),

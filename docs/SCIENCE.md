@@ -38,6 +38,8 @@ Both keep her cells the size of ours – there are just more of them.
 | Heat (R) | 130 W/m² · k^0.25 | ~12 km |
 | Reaction | `0.2 s + (3 · 0.15 m · k + 0.9 · height) / 60 m/s` (thinking, three times through the brain, down to the foot; an estimate) vs. one real step ∝ √k | ~300 m |
 
+Wading (R): the water piles up `v² / 2g` high at her legs, ~7% of her height; a tsunami runs at `√(g · 4 km)` ≈ 200 m/s.
+
 Brain power: 20 W · k^2.25 (R, Kleiber) or · k³ (F, every cell like ours).
 
 Bone, ground and blood loads are proportional to `g · k`, so in lower gravity the

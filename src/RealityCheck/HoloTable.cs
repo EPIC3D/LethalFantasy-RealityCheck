@@ -369,8 +369,6 @@ namespace RealityCheck
                     fl2.transform.rotation = flat;
                     fl2.text = "Her foot";
                     fl2.color = SoleCol;
-
-
                 }
                 // a measuring tape at the left end, in metres at your size: 0–2 m, a tick every 10 cm; it would lie beside a model
                 if (fit <= 1)
@@ -455,7 +453,8 @@ namespace RealityCheck
                     Part(ref disc, ref discMesh, v0, i0, f0, o);
                     discFace = toYou;
                     HoloGlobe.Build(line);
-                    HoloGlobe.Path(flight, !gone, SoleCol, line);
+                    double felt = st.StepFeltDistance > 30_000 ? st.StepFeltDistance : 0;   // below that a dot on the globe
+                    HoloGlobe.Path(flight, !gone, st.HorizonKm * 1000 / SizeStats.EarthRadius, felt / SizeStats.EarthRadius, SoleCol, line);
                     HoloGlobe.Thread(laps, TapeCol, line);
                     double hour = st.WalkSpeedFantasy * 3600;
                     thick = 0.001f * big;   // small prints, fine strokes
@@ -491,7 +490,7 @@ namespace RealityCheck
                         podLabel.transform.localScale = Vector3.one * (0.035f * big);
                         podLabel.text = "Jeb"; podLabel.color = JebCol;
                     }
-                    Under(o, rad, big, toYou, $"Her throw (fantasy): {way}{more}\n<color=#FFFFFF>an hour of walking (fantasy): {Fmt.Length(hour, u)}, one footprint = {Fmt.Round(each)} steps</color>");
+                    Under(o, rad, big, toYou, $"Her throw (fantasy): {way}{more}\nthe ring where it starts: as far as she sees, {Fmt.Length(st.HorizonKm * 1000, u)}{(felt > 0 ? $"\n<color=#FF9933>people feel her step as far as {Fmt.Length(felt, u)}</color>" : "")}\n<color=#FFFFFF>an hour of walking (fantasy): {Fmt.Length(hour, u)}, one footprint = {Fmt.Round(each)} steps</color>");
                 }
                 // something round that stands facing you
                 (System.Action<Vector3, Vector3, Color, bool> line, System.Action<Vector3, Vector3, Vector3, Color> tri, Vector3 toYou, Vector3 rt) Stand(Vector3 o, float rad)
@@ -505,7 +504,7 @@ namespace RealityCheck
                 void Under(Vector3 o, float rad, float big, Vector3 toYou, string text)
                 {
                     var l = Label(li++);
-                    l.transform.localScale = Vector3.one * (0.09f * big);
+                    l.transform.localScale = Vector3.one * (0.055f * big);
                     l.transform.rotation = Quaternion.LookRotation(Vector3.down, -toYou);
                     l.transform.position = new Vector3(o.x, anchor.y, o.z) + toYou * (0.35f * rad) + Vector3.up * lift;
                     l.text = text; l.color = SoleCol;
