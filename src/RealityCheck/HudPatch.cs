@@ -17,6 +17,7 @@ namespace RealityCheck
         internal static void Clear() => cache.Clear();
 
         [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]   // after Manabound, which rewrites the text below 24 m
         private static void Postfix(Giantess __instance, float sizeValue, ref ValueTuple<string, float, float> __result)
         {
             if (failed || sizeValue <= 0f) return;
