@@ -75,6 +75,9 @@ namespace RealityCheck
             var f = Of(g);
             s.SoleArea *= f.area;
             s.GroundPressurePa /= f.area;
+            s.ShoeArea = f.area;
+            s.ShoeLift = LiftM(g) * s.K;
+            s.ShoeStep = f.name == "geta";
             s.ShoeInsulation = f.insulation;
             s.ShoeSweat = f.sweat;
             s.ShoeName = f.name;

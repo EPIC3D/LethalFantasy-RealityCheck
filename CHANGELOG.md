@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.0 – Better holograms, real mountains, real ground
+
+Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; LetItSnow 0.2.0 recommended.
+
+**You at her size** (key J)
+
+- The buildings and objects are low-poly holograms you can recognise, with more
+  detail the bigger they stand.
+- The mountains are blocks cut from the real land, in true proportions (NASA
+  SRTM/ASTER, USGS 3DEP data).
+- An airliner at 11 km, true to scale and with its trail, the low clouds
+  (1–2 km) and the cirrus (8–12 km), once she is tall enough.
+- The next thing she will outgrow stands at the end of the row, in gold.
+- When you are a speck to her (under 2 mm): one of her hairs, as thick
+  as it really is beside you.
+- The whole table shrinks with you (shrink house, enchantments) and comes along
+  into the house. When she is tiny too, the factor and "you" are right.
+
+**A building beside her** (`[HUD] HoloTapeBuilding`): with the holographic tape
+(H) and you at her size (J) both on, the building closest to her height stands
+next to her as a hologram, at its real size.
+
+- Sinking is calculated anew: soil and rock mechanics layer by layer, thin heels
+  only until they are buried, and no more "through bedrock": rock gets stronger
+  with depth, so she always stops. Also how deep she would float in quicksand
+  or lava. See docs/SCIENCE.md.
+- New height examples: a wine bottle, a stool, a giraffe, a lighthouse and
+  Mount St. Helens; the chair now counts with its back (0.9 m) and replaces the
+  table.
+- Fix: her true height is only kept from a plausible, confirmed measurement.
+- Fix: with Manabound, the size bar keeps the real height and weight below 24 m.
+
 ## 0.6.0 – True scale, you at her size, line-up
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; LetItSnow 0.2.0 recommended.
@@ -25,18 +57,7 @@ See [docs/SCALE_SURVEY.md](docs/SCALE_SURVEY.md).
 
 - **You at her size** (key J): the well-known things she has outgrown as small
   wire holograms on the ground in front of you, shrunk the way she sees them,
-  each over the outline of her sole, labels lying on the ground, a 2 m tape,
-  and the next thing she will outgrow in gold.
-  The buildings are low-poly holograms, with more detail the bigger they stand,
-  the mountains are blocks cut from the real land (NASA SRTM/ASTER, USGS 3DEP
-  data), and the whole table shrinks with you (shrink house, enchantments).
-- **A building beside her** (`[HUD] HoloTapeBuilding`): with the holographic tape
-  (H) and you at her size (J) both on, the building closest to her height stands
-  next to her as a hologram, at its real size.
-- New height examples: a wine bottle, a stool, a giraffe, a lighthouse and
-  Mount St. Helens; the chair now counts with its back (0.9 m). An airliner at
-  11 km (true to scale, with its trail) flies over the tallest rows of "you at her size", with the low clouds
-  (1–2 km) and the cirrus (8–12 km) once her head reaches them.
+  each over the outline of her sole, labels lying on the ground, a 2 m tape.
 - **Line-up** (key F9): copies of the giantesses at their natural size,
   barefoot and without hats, beside you with a tape, a house door outline and
   your eye level.
@@ -46,7 +67,6 @@ See [docs/SCALE_SURVEY.md](docs/SCALE_SURVEY.md).
 
 **Fixes**
 
-- With Manabound, the size bar keeps the real height and weight below 24 m too.
 - Hotkeys no longer fire while you type in a text field (Mod Menu search).
 - The measuring tape no longer depends on her pose; no per-frame allocations.
 - Less work per frame: the sun is looked up once per scene.

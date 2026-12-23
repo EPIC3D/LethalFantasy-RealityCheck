@@ -332,8 +332,7 @@ namespace RealityCheck
         /// </summary>
         private static double SqueezedWater(SizeStats s)
         {
-            var (depth, layer) = s.SinkDepth();
-            if (layer < 0) depth = SizeStats.Ground[SizeStats.Ground.Length - 2].depth;   // through bedrock: all soil layers
+            double depth = s.SinkDepth().depth;
             if (depth <= 0) return 0;
             double mm = 0, top = 0;
             for (int i = 0; i < SizeStats.Ground.Length && top < depth; i++)

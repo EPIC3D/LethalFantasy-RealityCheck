@@ -32,7 +32,7 @@ Both keep her cells the size of ours – there are just more of them.
 | Limit | Formula | Where it fails (Akipo, Earth) |
 | --- | --- | --- |
 | Bones | walking femur stress 25 MPa · k, cortical bone ~170 MPa | ~11 m |
-| Ground | pressure `M·g / (2 · sole area)` ∝ k, against layered soil (topsoil → clay → rock) | ~10 m (sinks > 5 cm) |
+| Ground | pressure `M·g / (2 · sole area)` ∝ k, against layered ground (see below) | ~18 m (sinks > 5 cm) |
 | Heart → brain | `90 mmHg + ρ_blood · g · 0.19 · height` (giraffe ~300 mmHg) | ~14 m |
 | Heat (F) | walking 130 W/m² · k vs. best-case cooling ~800 W/m² (dry + sweat) | ~11 m |
 | Heat (R) | 130 W/m² · k^0.25 | ~8.6 km |
@@ -42,6 +42,27 @@ limits rise by `1/g` (Mars, 0.38 g: ×2.6). The load feels Earth-like when
 `g · k = 1`.
 
 The "largest possible" size shown in game is 90% of the bone limit.
+
+## Sinking into the ground
+
+Standing still on both feet. A typical ground is assumed: topsoil to 0.3 m, firm
+clay to 3 m, dense gravel to 20 m, weathered rock to 60 m, then jointed granite.
+
+- **Soil:** Terzaghi/Vesic bearing capacity,
+  `q = c·Nc·sc·dc + σ·Nq·sq + ½·γ·B·Nγ·sγ` (σ = weight of the ground above the
+  sole, B = sole width; clay undrained, 50 kPa; gravel φ = 38°, grains crushed
+  above ~50 MPa).
+- **Rock:** Carter–Kulhawy lower bound with the Hoek–Brown strength,
+  `pA = σ + σci·(mb·σ/σci + s)^a`, `q = pA + σci·(mb·pA/σci + s)^a`; granite
+  150 MPa, GSI 75. It grows with depth, so she always stops somewhere.
+- **Layers:** the ground gives way about one sole width deep; the layers in that
+  zone are averaged by thickness, weak ones counting the most (harmonic mean).
+  A simplification of ours, as is the bounded elastic compression added on top.
+- **Shoes:** thin heels carry on a small area until they have gone in; then the
+  whole sole carries. That she would topple is ignored.
+- **Liquids:** Archimedes, `share under = 985 / ρ`, with the body's volume by
+  height from de Leva (1996). Quicksand (1900 kg/m³): up to the waist, lava
+  (2600): up to the hips – at any size.
 
 ## Air, heat and sound
 
@@ -90,6 +111,11 @@ The "largest possible" size shown in game is 90% of the bone limit.
 - **Touch:** your weight to her is `M_you / k³`; below ~5 mg it is not felt.
 
 ## Further reading
+
+- P. de Leva, "Adjustments to Zatsiorsky-Seluyanov's segment inertia
+  parameters", *Journal of Biomechanics* 29 (1996).
+- F. H. Kulhawy & J. P. Carter – bearing capacity of foundations on rock masses
+  (1992); E. Hoek & E. T. Brown – the rock mass failure criterion.
 
 - Galileo Galilei, *Two New Sciences* (1638) – the square–cube law and why
   giants would need thicker bones.

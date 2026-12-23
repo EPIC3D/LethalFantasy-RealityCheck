@@ -531,9 +531,7 @@ namespace RealityCheck
             Line(sb, "Quake", RF($"M {mr:0.0}, felt {Fmt.Length(SizeStats.FeltDistance(mr), u)}", Fmt.QuakeWord(mr), $"M {mf:0.0}, felt {Fmt.Length(SizeStats.FeltDistance(mf), u)}", Fmt.QuakeWord(mf)));
             Line(sb, "Peak force", $"{Fmt.Force(s.StompForce(vr), u)} <color={Dim}>~{Fmt.LikeForce(s.StompForce(vr))}</color>");
             var (depth, layer) = SizeStats.SinkDepth(s.StompPressure(vr), s.FootWidth);
-            Line(sb, "Footprint", layer < 0
-                ? $"<color={Bad}>punches through bedrock</color>"
-                : depth <= 0 ? "no dent" : $"{Fmt.Length(depth, u)} deep <color={Dim}>({(depth >= SizeStats.BedrockDepth ? "stopped by" : "in")} {SizeStats.Ground[layer].en})</color>");
+            Line(sb, "Footprint", depth < 0.005 ? "no dent" : $"{Fmt.Length(depth, u)} deep <color={Dim}>(in {SizeStats.Ground[layer].en})</color>");
             Line(sb, "Footprint area", $"{Fmt.Area(s.SoleArea, u)} " + Ex(Fmt.LikeArea(s.SoleArea)));
             sb.AppendLine();
 
@@ -1206,13 +1204,12 @@ namespace RealityCheck
         internal static string Sinking(SizeStats s, WeightUnits u)
         {
             var (depth, layer) = s.SinkDepth();
-            if (layer < 0) return $"<color={Bad}>through bedrock</color> <color={Dim}>her feet press {Fmt.Num(s.GroundPressurePa / (SizeStats.GraniteStrengthMPa * 1e6))}× what granite can bear – no floor stops her, she keeps sinking</color>";
             var g = SizeStats.Ground[layer];
-            if (depth <= 0) return $"<color={Good}>not at all</color> <color={Dim}>{g.en} holds</color>";
+            if (depth < 0.005) return $"<color={Good}>not at all</color> <color={Dim}>{g.en} holds</color>";
             string body = depth < s.AnkleHeight ? "below her ankles"
                 : depth < s.KneeHeight ? "up to her shins"
                 : "above her knees";
-            string where = depth >= SizeStats.BedrockDepth ? $"stopped by {g.en}" : $"in {g.en}";
+            string where = $"in {g.en}";
             if (s.ShoeName != "bare feet") where += $", in {s.ShoeName}";
             string color = depth < 0.05 ? Good : depth < s.AnkleHeight ? Warn : Bad;
             return $"<color={color}>{Fmt.Length(depth, u)}</color> <color={Dim}>{body}, {where}</color>";
@@ -1233,9 +1230,8 @@ namespace RealityCheck
                 Verdict(s.BoneStressMPa < SizeStats.BoneStrengthMPa, b * SizeStats.BoneStrengthMPa / SizeStats.WalkingBoneStressMPa, u) +
                 $" <color={Dim}>{Fmt.Num(s.BoneStressMPa)} of {SizeStats.BoneStrengthMPa} MPa</color>");
 
-            double baseP = s.GroundPressurePa / s.K;
             Line(sb, "Sinks in", Sinking(s, u));
-            Note(sb, "even granite is crushed above " + Fmt.Length(b * SizeStats.GraniteStrengthMPa * 1e6 / baseP, u));
+            Note(sb, $"liquids carry her: in quicksand she floats up to her waist ({Fmt.Length(SizeStats.FloatShare(SizeStats.QuicksandDensity) * s.Height, u)}), on lava up to her hips ({Fmt.Length(SizeStats.FloatShare(SizeStats.LavaDensity) * s.Height, u)})");
 
             double bp = s.BloodPressureMmHg;
             Line(sb, "Heart → brain",
