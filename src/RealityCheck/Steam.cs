@@ -121,7 +121,7 @@ namespace RealityCheck
                 // Her breath: a cloud from her mouth with each exhale (bigger breaths come slower).
                 float period = 4f * Mathf.Pow(Mathf.Max(1f, h * (float)mpu / 1.7f), 0.25f);
                 if (!nextBreath.TryGetValue(g, out float due)) due = Time.time + UnityEngine.Random.value * period;
-                if (Time.time >= due)
+                if (Plugin.HerBreath.Value && Time.time >= due)
                 {
                     nextBreath[g] = Time.time + period * UnityEngine.Random.Range(0.85f, 1.15f);
                     var (mouth, fwd) = Lips(g, head, h);
@@ -132,10 +132,10 @@ namespace RealityCheck
                     for (int n = 0; n < 3; n++)
                         Puff(mouth + fwd * ahead, b, 0f, 0.45f * (float)cold, carry + fwd * 0.05f * h);   // no rise: it follows her mouth's direction
                 }
-                else nextBreath[g] = due;
+                else nextBreath[g] = Mathf.Max(due, Time.time - 1f);
 
                 // Talking: little puffs with her words while her line is on screen.
-                if (Time.unscaledTime < talkUntil && Plugin.CharacterOf(g) == talker && Chance(TalkPuffsPerSecond, dt))
+                if (Plugin.HerBreath.Value && Time.unscaledTime < talkUntil && Plugin.CharacterOf(g) == talker && Chance(TalkPuffsPerSecond, dt))
                 {
                     var (mouth, fwd) = Lips(g, head, h);
                     float ahead = Mathf.Clamp(0.05f / (float)mpu, 0.012f * h, 0.02f * h), tb = 0.8f * Mathf.Clamp(0.1f / (float)mpu, 0.014f * h, 0.035f * h);

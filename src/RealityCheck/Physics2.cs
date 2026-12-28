@@ -293,7 +293,7 @@ namespace RealityCheck
             }
         }
 
-        public bool BreathFogs => AirTemperatureC(EyeHeight) < 7;
+        public const double FogC = 7;   // breath fogs in air colder than this
         public double CloudHeight => BaseHeight * Math.Pow(CloudPowerW / BaseHeatW, 1.0 / 3);
 
         // --- Radiant heat felt by a normal person -----------------------------------------------

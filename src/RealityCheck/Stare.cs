@@ -216,6 +216,7 @@ namespace RealityCheck
             {
                 if (Plugin.BodyOf(Plugin.CharacterOf(g)).name != name) continue;
                 nextSpeak = Time.unscaledTime + SpeakCooldown;
+                sentBy = name;   // a dropped line is tried again with the same speaker
                 try
                 {
                     // One of her own IDLE_STARING lines, picked here: asking the game for the group can come
@@ -346,6 +347,9 @@ namespace RealityCheck
             PlayerPrefs.Save();
             Plugin.Log.LogInfo("Staring stats reset");
         }
+
+        /// <summary>The game closes: keep the last minute too.</summary>
+        internal static void SaveNow() { if (loaded) { nextSave = 0; Save(); } }
 
         private static void Save()
         {

@@ -1,7 +1,7 @@
 # Code structure
 
 How the code of this repository fits together, for anyone who wants to read or change it.
-The diagrams show the main connections, not every call. State: RealityCheck 0.7.0, Mod Menu 0.3.0.
+The diagrams show the main connections, not every call. State: RealityCheck 0.7.1.
 
 An arrow means "calls" or "reads from", unless its label says otherwise.
 
@@ -22,7 +22,7 @@ flowchart TB
         Api["Api<br/>public, for other mods"]
     end
 
-    Menu["LFModMenu<br/>MODS settings tab"]
+    Menu["Mod Menu<br/>(separate plugin, optional)"]
     Snow["LetItSnow<br/>(separate mod, optional)"]
 
     Game -->|"game events"| Hooks
@@ -40,7 +40,7 @@ flowchart TB
     Menu -.->|"lists the settings of every mod"| Base
 ```
 
-The two plugins do not reference each other: the Mod Menu finds settings through BepInEx
+RealityCheck and Mod Menu do not reference each other: Mod Menu finds settings through BepInEx
 (see [MODMENU_INTEGRATION.md](MODMENU_INTEGRATION.md)).
 
 ## How the game drives the mod
@@ -159,13 +159,11 @@ flowchart LR
 
 Arrows here follow the data too.
 
-## LFModMenu
+## Mod Menu
 
-| File | What it does | Hook |
-| --- | --- | --- |
-| `Plugin.cs` | Its own settings | |
-| `ModsTab.cs` | Builds the MODS tab from every plugin's settings | `Settings.Start` |
-| `PauseInfo.cs` | The `Plugins:` line in the pause menu | `PauseMenu.UpdateDebugTextMesh` |
+The MODS settings tab is not part of RealityCheck any more. It lives in the
+[LethalFantasy Mod Manager](https://github.com/EPIC3D/LethalFantasy-ModManager)
+(`src/ModMenu`). `src/LFModMenu` here is the old copy, no longer released.
 
 ## Where to change what
 

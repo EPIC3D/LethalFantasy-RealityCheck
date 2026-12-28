@@ -63,6 +63,8 @@ namespace RealityCheck
             catch { Held = false; try { Restore(); } catch { } }
         }
 
+        private void OnApplicationQuit() { try { Stare.SaveNow(); } catch { } }
+
         private void Restore()
         {
             if (cam != null && lastSet >= 0 && baseFov > 0) cam.fieldOfView = baseFov;

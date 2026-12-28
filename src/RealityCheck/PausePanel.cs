@@ -34,11 +34,20 @@ namespace RealityCheck
             if (root != null && root.activeSelf) root.SetActive(false);
         }
 
+        /// <summary>A setting changed (units, heights, bodies ...) while the menu is open: show the new numbers.</summary>
+        internal static void SettingsChanged()
+        {
+            if (root == null || !root.activeInHierarchy) return;
+            SoundPage.Snapshot();
+            Refresh();
+        }
+
         public static void Tick(PauseMenu pm)
         {
             if (owner != pm || root == null)
             {
                 owner = pm;
+                expanded = false;   // a new menu starts in the quick view
                 (root, text) = Ui.CreatePanel(Ui.FindCanvas(pm.parentGameObject.transform), pm.debugTextMesh,
                     new Vector2(0.03f, 0.17f), new Vector2(0.29f, 0.83f), "RealityCheck_PausePanel", 26, rounded: false);   // square, like the pause menu box
                 BuildTabButtons(pm.debugTextMesh);
@@ -543,7 +552,7 @@ namespace RealityCheck
             double mf = SizeStats.Magnitude(s.StompEnergy(vf) * SizeStats.StompSeismicEff);
             Line(sb, "Quake", RF($"M {mr:0.0}, felt {Fmt.Length(SizeStats.FeltDistance(mr), u)}", Fmt.QuakeWord(mr), $"M {mf:0.0}, felt {Fmt.Length(SizeStats.FeltDistance(mf), u)}", Fmt.QuakeWord(mf)));
             Line(sb, "Peak force", $"{Fmt.Force(s.StompForce(vr), u)} <color={Dim}>~{Fmt.LikeForce(s.StompForce(vr))}</color>");
-            var (depth, layer) = SizeStats.SinkDepth(s.StompPressure(vr), s.FootWidth);
+            var (depth, layer) = SizeStats.SinkDepth(s.StompPressure(vr), s.FootWidth, s.ShoeArea, s.ShoeLift, s.ShoeStep);
             Line(sb, "Footprint", depth < 0.005 ? "no dent" : $"{Fmt.Length(depth, u)} deep <color={Dim}>(in {SizeStats.Ground[layer].en})</color>");
             Line(sb, "Footprint area", $"{Fmt.Area(s.SoleArea, u)} " + Ex(Fmt.LikeArea(s.SoleArea)));
             sb.AppendLine();
@@ -797,11 +806,11 @@ namespace RealityCheck
             sb.AppendLine();
 
             Section(sb, "BREATH & CLOUDS");
-            double airC = SizeStats.AirTemperatureC(head);
+            double airC = Climate.TempAt(head);
             Line(sb, "Her breath", $"{Fmt.Temp(SizeStats.BreathC, u)}, humid, air {Fmt.Temp(airC, u)} " + Ex("steamy bathroom"));
-            Line(sb, "Breath fogs", s.BreathFogs
+            Line(sb, "Breath fogs", airC < SizeStats.FogC
                 ? $"<color={Warn}>yes</color> – " + Ex($"each breath a cloud like {Fmt.LikeVolume(s.BreathM3)}") + $" <color={Dim}>{Fmt.Volume(s.BreathM3, u)}</color>"
-                : $"no <color={Dim}>(fogs below {Fmt.Temp(7, u)})</color>");
+                : $"no <color={Dim}>(fogs below {Fmt.Temp(SizeStats.FogC, u)})</color>");
             Line(sb, "Own cloud", $"{Power(s.HeatRealW)} rising heat " + CloudWord(s.HeatRealW));
             Line(sb, "In the clouds", head >= SizeStats.CloudBaseM
                 ? Ex($"clouds drift around {CloudPart(SizeStats.CloudBaseM / s.Height)}", Warn) + (head > 12_000 ? ", her head above all weather" : "")

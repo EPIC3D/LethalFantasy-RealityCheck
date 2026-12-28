@@ -274,15 +274,15 @@ namespace RealityCheck
     [HarmonyPatch(typeof(PauseMenu), "Update")]
     internal static class PauseMenuTick
     {
-        private static bool failed;
+        private static int errors;   // switched off only after repeated errors
 
         [HarmonyPostfix]
         private static void Postfix(PauseMenu __instance)
         {
-            if (failed) return;
+            if (errors >= 5) return;
             if (__instance.parentGameObject == null || !__instance.parentGameObject.activeInHierarchy) { PausePanel.Hide(); return; }
             try { PausePanel.Tick(__instance); }
-            catch (Exception e) { failed = true; Plugin.Log.LogError("Pause panel disabled: " + e); }
+            catch (Exception e) { if (++errors >= 5) Plugin.Log.LogError("Pause panel disabled: " + e); else Plugin.Log.LogWarning("Pause panel: " + e); }
         }
     }
 

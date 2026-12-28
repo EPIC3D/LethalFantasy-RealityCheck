@@ -13,6 +13,7 @@ namespace RealityCheck
     internal class Lineup : MonoBehaviour
     {
         private GameObject root;
+        private Mesh tapeMesh; private Material tapeMat;
         private static readonly Color TapeCol = new Color(1f, 0.85f, 0.3f, 1f);
 
         private void Update()
@@ -21,10 +22,10 @@ namespace RealityCheck
             {
                 var key = Plugin.LineupKey.Value;
                 if (key == KeyCode.None || !Input.GetKeyDown(key) || Ui.CraftingOpen() || Ui.Typing()) return;
-                if (root != null) { Destroy(root); root = null; return; }
+                if (root != null) { Clear(); return; }
                 Build();
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("[Lineup] " + e); if (root != null) Destroy(root); root = null; }
+            catch (System.Exception e) { Plugin.Log.LogWarning("[Lineup] " + e); Clear(); }
         }
 
         private static Color NameCol(string n) => n == "Solana" ? new Color(1f, 0.29f, 0.29f) : n == "Selena" ? new Color(0.29f, 0.61f, 1f) : new Color(1f, 0.43f, 0.78f);
@@ -56,6 +57,14 @@ namespace RealityCheck
             catch (System.Exception e) { off.Clear(); bare.Clear(); Plugin.Log.LogWarning("[Lineup] barefoot: " + e.Message); }
         }
 
+        private void Clear()
+        {
+            if (root != null) Destroy(root);
+            if (tapeMesh != null) Destroy(tapeMesh);
+            if (tapeMat != null) Destroy(tapeMat);
+            root = null; tapeMesh = null; tapeMat = null;
+        }
+
         private void Build()
         {
             var me = PlayerDriver.LocalPlayer; var cam = Camera.main;
@@ -63,6 +72,7 @@ namespace RealityCheck
             var gs = new List<Giantess>(PausePanel.Giantesses());
             if (gs.Count == 0) { Plugin.Log.LogInfo("[Lineup] no giantess in the level"); return; }
 
+            Clear();   // also after a scene change took the last one away
             root = new GameObject("RealityCheck_Lineup");
             heads.Clear();
             Vector3 fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized;
@@ -219,12 +229,12 @@ namespace RealityCheck
             }
             foreach (float y in new[] { 1.5f, 2f })
                 L(at + Vector3.up * y, at + Vector3.up * y + side * width, new Color(1f, 0.85f, 0.3f, 0.45f));
-            var mesh = new Mesh();
+            var mesh = tapeMesh = new Mesh();
             mesh.SetVertices(v); mesh.SetIndices(idx, MeshTopology.Lines, 0);
             mesh.SetColors(cols);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = new Material(Shader.Find("UI/Default") ?? Shader.Find("Sprites/Default"));
+            mr.sharedMaterial = tapeMat = new Material(Shader.Find("UI/Default") ?? Shader.Find("Sprites/Default"));
         }
 
         private static TMP_FontAsset font;

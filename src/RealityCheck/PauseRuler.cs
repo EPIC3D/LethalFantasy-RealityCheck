@@ -39,6 +39,13 @@ namespace RealityCheck
             catch (Exception e) { Plugin.Log.LogWarning("[PauseRuler] " + e.Message); }
         }
 
+        /// <summary>Units or heights changed while the menu is open.</summary>
+        internal static void SettingsChanged()
+        {
+            var p = PauseMenu.Instance;
+            if (p != null && p.isActiveAndEnabled && p.parentGameObject != null && p.parentGameObject.activeInHierarchy) p.StartCoroutine(Later(p));
+        }
+
         private static GameObject ActiveArt(PauseMenu p)
         {
             foreach (var go in new[] { p.gtsAkipoFullArt, p.gtsRedTwinFullArt, p.gtsBlueTwinFullArt, p.gtsTwinsFullArt })

@@ -18,7 +18,7 @@ namespace RealityCheck
             distances.TryGetValue(name, out var d) ? d.ear : (double?)null;
 
         /// <summary>Measure distances once when the pause menu opens. Unity units are converted to the
-        /// game's metres with her own head height, so it matches the size shown on the HUD.</summary>
+        /// metres of the size shown on the HUD.</summary>
         public static void Snapshot()
         {
             distances.Clear();
@@ -32,9 +32,7 @@ namespace RealityCheck
                     if (g.headTransform == null) continue;
                     float feetY = g.transform.position.y;
                     Vector3 head = g.headTransform.position;
-                    float headUnits = head.y - feetY;
-                    if (headUnits <= 0.01f) continue;
-                    double metresPerUnit = Plugin.HeightOf(g) * 0.93 / headUnits;
+                    double metresPerUnit = Plugin.MetresPerUnit(g);   // fixed: her head moves when she crouches
                     string name = Plugin.BodyOf(Plugin.CharacterOf(g)).name;
                     Vector3 mouth = g.mouthTransform != null ? g.mouthTransform.position : head;
                     Vector3 you = Ui.Eye() ?? p + Vector3.up * (float)(1.6 / metresPerUnit); // your eyes (camera), not your feet

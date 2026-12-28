@@ -8,8 +8,8 @@ you – and where would real physics stop her? Every number is shown as a
 well-known comparison first (a jumbo jet, the Eiffel Tower, an Olympic pool);
 the raw values are one hover away.
 
-Comes with **LF Mod Menu**, a small companion plugin that adds a **MODS** tab to
-the game's settings for every installed BepInEx plugin.
+Its settings can be changed in the game with **Mod Menu**, which comes with the
+[LethalFantasy Mod Manager](https://github.com/EPIC3D/LethalFantasy-ModManager).
 
 ## What you get
 
@@ -24,7 +24,7 @@ the game's settings for every installed BepInEx plugin.
   height and how warm it feels up there, each as a comparison. Changed
   examples pop as she grows; the panel fades out when you look away.
 - **Bottom left, when something changes:** air temperature (map, time of day,
-  height), your altitude and oxygen, her breath, the wind from her movement,
+  height), your altitude and oxygen, the wind from her movement,
   the felt temperature with her body warmth, and how your body copes
   (sweating, panting, heatstroke, or getting cold). Shrinking counts too.
 - **Popups:** growth milestones ("SOLANA is now taller than the Eiffel
@@ -34,10 +34,10 @@ the game's settings for every installed BepInEx plugin.
   When she steps, sweat shaken off her legs comes down as a short shower.
 - **Warm and cold places:** the anvil forge and the cauldron warm you; indoors
   there is no wind and you slowly warm up; a healing potion cures heatstroke
-  and hypothermia; when you are chilled the view shivers.
-- **Steam and glowing prints:** in cold air her body, her fresh footprints and
-  every breath steam; very hot footprints glow through a cracked crust.
-- **Cold survival:** the cold slows you a little, refills stamina more slowly,
+  and hypothermia.
+- **Steam and glowing prints:** in cold air her body, her fresh footprints and,
+  if you like, every breath steam (`Steam`, `HerBreath`, `YourBreath`, all off by default); very hot footprints glow through a cracked crust.
+- **Survival** (optional, all off by default, `[Survival]`): the cold slows you a little, refills stamina more slowly,
   frosts the screen edges and darkens the view; frostbite below -25 °C felt
   can kill you (the game's own death, so revive charms work). Pairs with the
   separate **LetItSnow** mod for a full winter.
@@ -107,39 +107,59 @@ fan-made mod and is not affiliated with or endorsed by the game's creator.
 > damage, data loss or game issues resulting from its use. See
 > [LICENSE](LICENSE) for details.
 
-## LF Mod Menu
-
-- Adds a **MODS** tab to the settings window, built from the game's own UI.
-- Lists the settings of **every** installed BepInEx plugin automatically:
-  on/off → toggle, choices → dropdown, numbers with a range → slider.
-  Other mods need no code; see
-  [docs/MODMENU_INTEGRATION.md](docs/MODMENU_INTEGRATION.md).
-- Adds a `Plugins:` line under the pause menu's Level/Seed/Mods/Env info.
-- A plugin that keeps its settings in its own config file can still show
-  chosen entries through a static `ModMenuEntries` list (LethalFantasy TTS
-  uses this for its on/off switch and volume).
-
-RealityCheck works without it – its settings are then only in the config file.
-
-## Download
-
-Get the ready-to-use package from the [Releases](../../releases) page. It
-contains two DLLs:
-
-- `BepInEx\plugins\RealityCheck\realitycheck.dll` – the mod
-- `BepInEx\plugins\LFModMenu\LFModMenu.dll` – the settings tab (optional)
-
 ## Installation
 
+### With the Mod Manager (recommended, Windows)
+
+The [LethalFantasy Mod Manager](https://github.com/EPIC3D/LethalFantasy-ModManager)
+installs BepInEx and the mods, checks their signatures and keeps them up to date.
+
+1. Download the Mod Manager from its Releases page, start it and choose your game
+   folder.
+2. Install BepInEx there if it is missing.
+3. Choose **RealityCheck** and install it.
+4. Optional: install **Mod Menu** from the same list, to change the settings in the
+   game.
+5. Start the game.
+
+### By hand
+
 1. Install **[BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64, 5.4.x)** into the LethalFantasy folder and start the game once.
-2. Unzip the package into the LethalFantasy folder.
-3. Start the game. Settings: *Settings → MODS*.
+2. Download `LethalFantasy-RealityCheck-<version>.zip` from the
+   [Releases](../../releases) page and unzip it into the LethalFantasy folder. The
+   `.sig` file beside it is only for the Mod Manager.
+3. Start the game. The settings file appears after the first start.
+
+The package puts three files into `BepInEx\plugins\RealityCheck\`: `realitycheck.dll`
+(the mod), `game-versions.txt` (the game versions it was tested with) and
+`realitycheck.dll.signed` (lets the Mod Manager recognise a copy you unzipped
+yourself; keep it).
+
+### Updating from 0.7.0 or earlier
+
+Install the new version over the old one, either way. Then:
+
+- **Settings file:** it gets a new name, `realitycheck.cfg`, at the first start. Your
+  settings are kept.
+- **Cold and heat effects** start switched off. Turn on what you want in `[Survival]`.
+- **Mod Menu** is no longer in this package. The copy you already have
+  (`BepInEx\plugins\LFModMenu`) stays and keeps working.
+
+### To remove it
+
+Remove it in the Mod Manager, or delete the folder `BepInEx\plugins\RealityCheck`.
+
+## Settings in the game: Mod Menu
+
+**Mod Menu** is a separate, optional plugin that adds a **MODS** tab to the game's
+settings (*Settings → MODS*), for every installed BepInEx plugin. It comes with the
+Mod Manager. Without it, change the settings in the config file.
 
 ## Configuration
 
-Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
+Settings are in `<LethalFantasy>\BepInEx\config\`, or in the MODS tab if you have Mod Menu:
 
-- `com.epicopy.realitycheck.cfg`
+- `realitycheck.cfg` (up to 0.7.0: `com.epicopy.realitycheck.cfg`, renamed by itself)
   - `[General] Units` – Metric, Imperial or Both
   - `[HUD]` – weight on the size bar, corner panel (`CornerPanelOnLook`), fun
     facts (`ShowTips`) and other popups (`ShowInfoPopups`), their position and
@@ -153,12 +173,13 @@ Settings are in the MODS tab, or in `<LethalFantasy>\BepInEx\config\`:
   - `[Feel]` – the bottom-left panel; `OnlyOnChange`, `BodyTimeScale` (how fast you heat up or
     chill), `AirTemperatureOffset`, `BaseBreeze` (0 = still air), her heat
     (`HerHeatEffects`, `HerHeatModel`), her sweat (`HerSweat`,
-    `BigSweatDrops`), `ColdShiver`
+    `BigSweatDrops`), her breath (`HerBreath`, off)
+  - `[Survival]` – all off by default: `ColdEffects`, `FrostScreen`, `ColdShiver`,
+    `HeatEffects` (fainting from her heat, hot footprints wear your shield down)
   - `[Bodies]` – the natural height and weight of each character and of you
     (Akipo 1.62 m / 55 kg, Red 1.72 m / 68 kg, Blue 1.70 m / 66 kg – assumptions,
     bust included; clothes and shoes are added on top), `PlayerHeight` (1.70 m)
     and `CameraFollowsHeight` (your view at that eye height)
-- `com.epicopy.lfmodmenu.cfg` – tab title, hidden plugins, the `Plugins:` line
 
 ## Building from source
 
@@ -174,7 +195,9 @@ Copy-Item GamePath.props.example GamePath.props
 
 # 2. Build
 dotnet build src\RealityCheck\RealityCheck.csproj -c Release
-dotnet build src\LFModMenu\LFModMenu.csproj -c Release
+
+# 3. Release zip (needs Python)
+python tools\pack.py
 ```
 
 ### Repository layout
@@ -202,7 +225,9 @@ src/RealityCheck/LevelReport.cs Mission report
 src/RealityCheck/Clothes.cs     Weight of her outfit and shoes
 src/RealityCheck/HudPatch.cs    Weight on the size bar
 src/RealityCheck/Ui.cs          Panels, tooltips (HoverTip.cs), game hooks
-src/LFModMenu/                  MODS settings tab and the Plugins: line
+src/RealityCheck/game-versions.txt  Tested game versions, copied into the release
+src/LFModMenu/                  Old copy of Mod Menu, no longer released from here
+tools/pack.py                   Builds the release zip
 docs/MODMENU_INTEGRATION.md     How other mods show up in the MODS tab
 docs/SCIENCE.md                 Calculations, limits and sources
 docs/ARCHITECTURE.md            Code structure, with diagrams

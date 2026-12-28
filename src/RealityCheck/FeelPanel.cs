@@ -18,13 +18,14 @@ namespace RealityCheck
         private static TextMeshProUGUI text;
         private static float nextUpdate, lastUpdate;
         private static double core = 37.0;
-        private static bool wasDead;
+        private static bool wasDead, survivalWas, heatDangerWas;
+        private static float nextMpu;
         private static int groundMask;
-        private static readonly RaycastHit[] groundHits = new RaycastHit[16];
+        private static readonly RaycastHit[] groundHits = new RaycastHit[64];
         private static float graceUntil;
         private static int graceScene = -1;
         private static Giantess windG;
-        private static double windMpu, windHeight, windSlow = 1;
+        private static double windMpu, windSlow = 1;
         private static double sweatLevel, activity = 1;
 
         /// <summary>A potion: your body temperature back to normal.</summary>
@@ -73,6 +74,22 @@ namespace RealityCheck
                 lastUpdate = Time.time;
             }
 
+            // Coming back to life (any death: stepped on, frozen …): a normal, warm body, like after a potion.
+            // Read before the return below: the game hides its HUD while you are dead.
+            var lp = PlayerDriver.LocalPlayer;
+            if (lp != null)
+            {
+                bool dead = lp.killed;
+                if (wasDead && !dead) { Cure(); graceUntil = Time.unscaledTime + 15f; }
+                wasDead = dead;
+            }
+            if (Time.unscaledTime >= nextMpu)   // also for the report, the quakes and other mods while this panel is off
+            {
+                nextMpu = Time.unscaledTime + 1f;
+                double m = Plugin.MetresPerUnit();
+                if (m > 0) lastMpu = m;
+            }
+
             var ls = LevelSelect.Instance;
             bool levelSelect = ls != null && ls.canvas != null && ls.canvas.enabled;
             bool show = Plugin.FeelEnabled.Value && ui.canvas != null && ui.canvas.enabled && !PauseMenu.IsPaused && !levelSelect
@@ -85,7 +102,11 @@ namespace RealityCheck
                 Wind.Reset();   // no stale positions after a pause or menu
                 Busy = false;   // nothing stays frozen while the panel is off
                 Shiver.Amount = 0;
-                if (!Plugin.FeelEnabled.Value) HerDrip.Clear();
+                if (!Plugin.FeelEnabled.Value)
+                {
+                    HerDrip.Clear(); WarmSpots.Clear(); Precip.MmPerHour = 0;   // nothing stale for other mods
+                    ColdEffects.Apply(0, 20, 0);   // the frost and the slowdown fade out
+                }
                 return;
             }
 
@@ -97,14 +118,9 @@ namespace RealityCheck
             feelGroup.blocksRaycasts = false;
             // Body-part speeds are sampled every frame (a swinging foot must not cancel out); the panel reads the peak.
             if (windG != null && Time.deltaTime > 0)
-                Wind.SampleFrame(windG, Ui.Eye() ?? PlayerDriver.LocalPlayer.transform.position, windMpu, windHeight, Time.deltaTime, 1 / windSlow);
-            // Coming back to life (any death: stepped on, frozen …): a normal, warm body, like after a potion.
-            var lp = PlayerDriver.LocalPlayer;
-            bool dead = lp != null && lp.killed;
-            if (wasDead && !dead) { Cure(); graceUntil = Time.unscaledTime + 15f; }
+                Wind.SampleFrame(windG, Ui.Eye() ?? PlayerDriver.LocalPlayer.transform.position, windMpu, Plugin.HeightOf(windG), Time.deltaTime, 1 / windSlow);
             int scn = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             if (scn != graceScene) { graceScene = scn; Cure(); graceUntil = Time.unscaledTime + 15f; }
-            wasDead = dead;
             if (Time.time < nextUpdate) return;
 
             float now = Time.time;               // game time: frozen while paused
@@ -357,7 +373,7 @@ namespace RealityCheck
             float best = float.MaxValue;
             // no allocation, ground-like layers only (not her, you, items or flying debris), reach capped
             if (groundMask == 0) groundMask = ~LayerMask.GetMask("Giantess", "Player", "Item", "UI", "Ignore Raycast");
-            reach = Mathf.Min(reach, 200f);
+            reach = Mathf.Min(reach, 4000f)   /* her ankle is hundreds of metres up at the largest size */;
             int nh = Physics.RaycastNonAlloc(foot + Vector3.up * 0.05f * reach, Vector3.down, groundHits, reach, groundMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < nh; i++)
             {
@@ -460,6 +476,13 @@ namespace RealityCheck
             double heat = StompPrintHeat(s);
             heat = Math.Max(heat, 0.2 * s.GroundPressurePa / 2.2e6);   // at least a normal step's warmth
             if (heat < 0.5) return;
+            // held under her foot the game hurts you every frame: keep one print warm instead of adding more
+            foreach (var p in prints)
+                if (Time.time - p.born < 2f && new Vector2(p.pos.x - foot.x, p.pos.z - foot.z).magnitude < p.radius / mpu)
+                {
+                    p.heatC = Math.Max(p.heatC, heat); p.born = Time.time;
+                    return;
+                }
             prints.Add(new Print
             {
                 pos = new Vector3(foot.x, you.y, foot.z), radius = Math.Sqrt(s.SoleArea / Math.PI), heatC = heat, born = Time.time,
@@ -526,7 +549,7 @@ namespace RealityCheck
         private static void Buildup(double dt, double mpu)
         {
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene != buildupScene) { buildupScene = scene; loggedMpu = false; buildup.Clear(); AtHer.Clear(); prints.Clear(); wasGrounded.Clear(); lastLanding.Clear(); herCore.Clear(); HerState.Clear(); }
+            if (scene != buildupScene) { buildupScene = scene; loggedMpu = false; buildup.Clear(); AtHer.Clear(); prints.Clear(); wasGrounded.Clear(); lastLanding.Clear(); herCore.Clear(); HerState.Clear(); HerDrip.Clear(); WarmSpots.Clear(); }
             buildupAtYou = 0;
             drawAtYou = 0;
             printAtYou = 0;
@@ -534,7 +557,7 @@ namespace RealityCheck
             Vector3 drawVec = Vector3.zero;
             var spots = new List<(string name, Vector3 pos, double r, double t)>();
             var me = PlayerDriver.LocalPlayer;
-            if (!Plugin.HeatGameplay.Value) { buildup.Clear(); AtHer.Clear(); herCore.Clear(); HerState.Clear(); return; }   // switched off: no build-up, no draw
+            if (!Plugin.HeatGameplay.Value) { buildup.Clear(); AtHer.Clear(); herCore.Clear(); HerState.Clear(); HerDrip.Clear(); WarmSpots.Clear(); return; }   // switched off: no build-up, no draw
             if (me == null || dt <= 0 || LootZoneManager.Instance == null) return;   // missions only
             if (!loggedMpu)
             {
@@ -581,11 +604,11 @@ namespace RealityCheck
             drawWind = drawVec;
             printAtYou = PrintHeat(me.transform.position, mpu);
             // Standing in a glowing print behind your shield: the heat slowly wears the shield down
-            // (from 60 °C up, 1%/s, up to 5%/s on molten ground).
-            if (printAtYou > 60 && me.isShielding && me.shield != null && !me.killed)
+            // (from 60 °C up, 1%/s, up to 5%/s on molten ground; real seconds, not the sped-up body time).
+            if (Plugin.HeatDanger.Value && printAtYou > 60 && me.isShielding && me.shield != null && !me.killed)
             {
                 float rate = Mathf.Clamp((float)(printAtYou - 60) / 400f, 0.01f, 0.05f);
-                me.DamageShield(rate * me.shield.maxCharge.GetModifiedValue * (float)dt, DamageTags.IgnoreDamageCall | DamageTags.IgnoreDifficulty | DamageTags.NonLethal | DamageTags.IgnoreShieldAnimation);
+                me.DamageShield(rate * me.shield.maxCharge.GetModifiedValue * (float)(dt / Plugin.BodyTimeScale.Value), DamageTags.IgnoreDamageCall | DamageTags.IgnoreDifficulty | DamageTags.NonLethal | DamageTags.IgnoreShieldAnimation);
             }
             lastMpu = mpu;
             WarmSpots.Clear();
@@ -607,6 +630,10 @@ namespace RealityCheck
 
         private static string Update(double dt)
         {
+            // Survival just switched on: start with a normal body, not with what piled up unseen.
+            bool survival = Plugin.ColdGameplay.Value, heatDanger = Plugin.HeatDanger.Value;
+            if (survival && !survivalWas || heatDanger && !heatDangerWas) { Cure(); graceUntil = Time.unscaledTime + 15f; }
+            survivalWas = survival; heatDangerWas = heatDanger;
             double core0 = core, frost0 = frost;
             var u = Plugin.Units.Value;
             var (d, s, alt, mouthDist, nearG, mpu, facing) = Nearest();
@@ -690,6 +717,7 @@ namespace RealityCheck
                 double reach = 6 * opening / Math.Max(mouthDist, 0.01);
                 mix = Math.Min(1, reach * reach) * facing; // only inside the cone of her breath
                 if (act.breath) mix = Math.Max(mix, 0.6);                           // hugged: she breathes right on you
+                if (!Plugin.HerBreath.Value) mix = 0;
                 if (mix > 0.05)
                 {
                     gustC = air + (Math.Max(SizeStats.BreathC, Math.Min(air, 37)) - air) * mix;   // exhale: 34 °C, up to 37 in hot air
@@ -704,7 +732,7 @@ namespace RealityCheck
             string windFrom = null;
             if (nearG != null)
             {
-                windG = nearG; windMpu = mpu; windHeight = s.Height;
+                windG = nearG; windMpu = mpu;
                 // The game plays her animations at human speed; a real body her size moves √k slower (like a
                 // longer pendulum), so the air it stirs is that much gentler.
                 windSlow = Math.Max(1, s.SlowMotion);
@@ -778,11 +806,16 @@ namespace RealityCheck
             // A few seconds at a fatal core temperature and you pass out.
             fatalTime = core >= 43.5 ? fatalTime + dt : 0;
             Shiver.Amount = core >= 36 ? 0 : Math.Min(1, (36 - core) / 4);   // shivering from 36 °C, strongest at 32 °C
-            if (fatalTime >= 5 && blackStart < 0 && Plugin.HeatGameplay.Value) { blackStart = Time.time; fatalTime = 0; }
+            if (fatalTime >= 5 && blackStart < 0 && Plugin.HeatGameplay.Value && Plugin.HeatDanger.Value) { blackStart = Time.time; fatalTime = 0; }
 
             // Frostbite builds up while it feels below -25 °C (faster the colder) and heals once you are out of it.
             // ~10 min (body time) at -40 °C felt, ~6 min at -50 °C
             frost = feel < -25 ? frost + (-25 - feel) / 50 * dt : Math.Max(0, frost - (feel > -10 ? 2.0 : 0.5) * dt);
+            if (!survival)
+            {
+                frost = 0;   // cold is only a feeling then: no frostbite, no hypothermia alarms
+                if (!Plugin.ColdShiver.Value) core = Math.Max(core, 35);
+            }
             // a short grace after the level starts and after coming back to life: you arrive warm
             if (Time.unscaledTime < graceUntil) { frost = Math.Min(frost, frost0); core = Math.Max(core, core0); Shiver.Amount = core >= 36 ? 0 : Shiver.Amount; }
             ColdEffects.Apply(Math.Max(Shiver.Amount, frost / FrostLimit), feel, frost / FrostLimit);
@@ -807,7 +840,7 @@ namespace RealityCheck
                 sweatLevel > 0.25 && demand >= sweatLevel - 0.05 ? $"<color={PausePanel.Warn}>You are sweating</color>" :
                 demand > 0.1 && demand > sweatLevel ? $"<color={PausePanel.Warn}>You are getting warm</color>" :
                 sweatLevel > 0.1 && feel >= 14 ? $"<color={PausePanel.Good}>You are cooling down – still damp</color>" :
-                feel < -25 ? $"<color={PausePanel.Bad}>Deadly cold – frostbite {Math.Min(99, frost / FrostLimit * 100):F0}%</color>" :
+                feel < -25 ? $"<color={PausePanel.Bad}>Deadly cold{(survival ? $" – frostbite {Math.Min(99, frost / FrostLimit * 100):F0}%" : "")}</color>" :
                 feel < -10 ? $"<color={PausePanel.Warn}>Bitter cold</color>" :
                 feel < 0 ? $"<color={PausePanel.Dim}>Freezing</color>" :
                 feel < 5 ? $"<color={PausePanel.Dim}>You are shivering</color>" :
@@ -820,7 +853,7 @@ namespace RealityCheck
             string stateKey = System.Text.RegularExpressions.Regex.Replace(state, "<[^>]+>", "");
             if (stateKey != lastState) { lastState = stateKey; stateChangedAt = Time.unscaledTime; }
             herEffect = act.name != null || touching || radiant >= SizeStats.FeltRadiantWm2 || mix > 0.05 || (windFrom != null && wind >= 0.5);
-            danger = core < 35 || core >= 39 || feel < -10;
+            danger = survival && (core < 35 || feel < -10) || heatDanger && core >= 39;
 
             string source = act.name != null || touching ? " <color={0}>– GTS warmth</color>" :
                 soleRadiant > 0 && radiant - soleRadiant < SizeStats.FeltRadiantWm2 ? $" <color={{0}}>– her sole +{Fmt.Num(radiant / ExchangeW_m2K)} °</color>" : radiant >= SizeStats.FeltRadiantWm2 ? $" <color={{0}}>– GTS +{Fmt.Num(radiant / ExchangeW_m2K)} °</color>" : "";

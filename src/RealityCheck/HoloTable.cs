@@ -74,7 +74,7 @@ namespace RealityCheck
                         growStart = Time.unscaledTime;
                         jeb = new System.Random().Next(20) == 0;
                         // fonts belong to scenes: a font found in the lobby is gone in a mission, so start the labels afresh
-                        foreach (var l in labels) if (l != null) Destroy(l.gameObject);
+                        foreach (var l in labels) if (l != null) { Destroy(l.fontMaterial); Destroy(l.gameObject); }
                         labels.Clear();
                         font = null;
                     }
@@ -238,7 +238,7 @@ namespace RealityCheck
             mr.receiveShadows = false;
         }
 
-        private static TMP_FontAsset FindFont()
+        internal static TMP_FontAsset FindFont()
         {
             // a font the game is showing right now: its atlas and material are loaded
             foreach (var t in Object.FindObjectsOfType<TextMeshProUGUI>())
@@ -284,7 +284,7 @@ namespace RealityCheck
             if (g == null) return default;
             var body = Plugin.BodyOf(Plugin.CharacterOf(g));
             return (g, System.Math.Round(System.Math.Log(Plugin.RealHeightOf(g)) * 500), body.height * 1000 + body.mass, (float)Plugin.PlayerScale(),   // her height in steps of 0.2%
-                Footwear.LiftNote(g), Plugin.Units.Value, Plugin.HoloThrowOn.Value);
+                Footwear.LiftNote(g) + Footwear.LiftM(g), Plugin.Units.Value, Plugin.HoloThrowOn.Value);
         }
 
         private Giantess Nearest()

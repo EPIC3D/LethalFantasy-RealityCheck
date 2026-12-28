@@ -343,8 +343,7 @@ namespace RealityCheck
             (1e6, "a small lake"),
             (3.8e6, "Central Park pond"),
             (1e7, "a large reservoir"),
-            (2.8e7, "the concrete of Three Gorges Dam"),
-            (5.8e8, "Uluru"),
+            (5e8, "Sydney Harbour"),
             (7.4e9, "Loch Ness"),
             (2.24e10, "Lake Como"),
             (8.9e10, "Lake Geneva"),
@@ -535,7 +534,7 @@ namespace RealityCheck
 
         public static string Force(double n, WeightUnits u) =>
             Both(n < 1e6 ? Num(n / 1000) + " kN" : n < 1e9 ? Num(n / 1e6) + " MN" : Num(n / 1e9) + " GN",
-                 Num(n / 4448.22) + " lbf", u) + $" (~{Mass(n / 9.81, u)})";
+                 Num(n / 4.44822) + " lbf", u) + $" (~{Mass(n / 9.81, u)})";
 
         public static string LikeVolume(double m3) => Nearest(Volumes, m3);
         public static string LikeArea(double m2) => Nearest(Areas, m2);
@@ -557,6 +556,8 @@ namespace RealityCheck
         internal static string WithArticle(string en)
         {
             if (en.Length == 0 || char.IsDigit(en[0]) || en.StartsWith("a ") || en.StartsWith("an ") || en.StartsWith("the ")) return en;
+            if (en.StartsWith("all ") || en.StartsWith("Lake ") || en.StartsWith("Loch ") || en == "Uluru" || en == "Sydney Harbour") return en;
+            if (en.StartsWith("largest ") || en.StartsWith("concrete ")) return "the " + en;
             if (char.IsUpper(en[0]))
                 return en.StartsWith("Mount") || en.StartsWith("Mont") || en == "Big Ben" || en == "Denali" || en == "Kilimanjaro" || en == "Table Mountain" ? en : "the " + en;
             if (en.Contains("height") || en.Contains("layer") || en.Contains("top") || en.Contains("peak") || en.Contains("space") || en.Contains("skydive"))

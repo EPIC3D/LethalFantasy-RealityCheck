@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.7.1 – Fixes, Mod Menu moved out
+
+Tested against LethalFantasy beta 1.0.3. Works on its own; LetItSnow 0.2.0 recommended.
+
+**Mod Menu is no longer in this package.** The MODS settings tab moved to the
+LethalFantasy Mod Manager: install it there from the list. If you update by hand,
+the copy you already have (`BepInEx\plugins\LFModMenu`) stays and keeps working.
+RealityCheck itself does not need it; without it, the settings are in the config file.
+
+The package now has a `game-versions.txt` with the game versions it was tested with.
+
+**Cold and heat are only a readout now, unless you want more**
+
+- New `[Survival]` settings, all off by default: `ColdEffects` (slower, frostbite,
+  freezing to death), `FrostScreen`, `ColdShiver` and `HeatEffects` (fainting from
+  her heat, hot footprints wearing your shield down). They were on before. Your
+  old choices are not taken over: switch on what you want to keep.
+- While they are off, cold and heat no longer keep the bottom-left panel on screen.
+- Her breath is a setting of its own, `[Feel] HerBreath`, off by default: its warmth
+  and wind on you, and with `Steam` its visible cloud.
+
+**Settings file:** now `BepInEx\config\realitycheck.cfg`. The old
+`com.epicopy.realitycheck.cfg` is renamed at the first start, with your settings.
+
+**Your body**
+
+- Coming back to life gives you a normal, warm body and 15 s of grace again;
+  in missions you kept the cold and the frostbite.
+- Switching the feel panel off while you freeze no longer leaves the frost on the
+  screen and you slowed down.
+- A held mushroom is no longer eaten by typing in a menu, or while paused or stunned.
+
+**Her footprints**
+
+- Being held under her foot no longer fills the map with copies of one hot print.
+- A hot footprint wears your shield down by 1–5% a second (with `HeatEffects`), the
+  hotter the faster; it was five times as fast.
+- Steam and glow lie on the ground at the biggest sizes too, not up in the air.
+- The light of glowing prints goes out when you switch them off.
+- The stomp's footprint depth counts her heels or geta right (it was several
+  times too deep).
+
+**Numbers and texts**
+
+- The pause menu follows at once when you change units, heights or bodies.
+- Forces in lbf were 1000 times too small.
+- Distances on the SOUND page no longer change when she bends down.
+- One air temperature at her head everywhere: map, time of day and winter count.
+- The corner panel counts her shoes, and "Feels" follows the time of day.
+- Changing `Heights` in a mission no longer brings false growth messages.
+- With `Heights` on Game: right distances and delays when her heat is off, and the
+  tape fits each giantess in a mixed level.
+- Better wording ("outweighs all humans", not "an all humans"), and Sydney Harbour
+  instead of two solids among the water examples.
+
+**Other**
+
+- Two achievements at once are both shown, one after the other.
+- When the game drops her staring line, the right giantess tries again.
+- Your staring time is saved when you quit.
+- The pause panel opens in its quick view after a level change, with the whole page.
+- The holographic tape finds its font again in each level, and an error no longer
+  switches it off until a restart. "You at her size" follows every change of shoes.
+- For LetItSnow: no old warmth, sweat or snowfall left over after a level.
+
 ## 0.7.0 – Better holograms, real mountains, real ground
 
 Tested against LethalFantasy beta 1.0.3. LF Mod Menu 0.3.0. Works on its own; LetItSnow 0.2.0 recommended.

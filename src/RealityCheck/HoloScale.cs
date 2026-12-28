@@ -18,6 +18,8 @@ namespace RealityCheck
         private LineRenderer spine, ticks, scan, ring, mark, bodyTicks;
         private readonly List<TextMeshPro> labels = new List<TextMeshPro>();
         private TMP_FontAsset font;
+        private float fontAt;
+        private int scene = -1;
         private Material mat;
         private Giantess target;
         private float pickAt;
@@ -34,9 +36,24 @@ namespace RealityCheck
                 if (!Plugin.HoloScaleOn.Value || cam == null || paused) { Show(false); return; }
                 if (Time.unscaledTime > pickAt) { pickAt = Time.unscaledTime + 0.5f; target = Pick(cam); }
                 if (target == null || target.headTransform == null) { Show(false); return; }
+                // fonts belong to scenes: a font found in the lobby is gone in a mission, so start the labels afresh
+                int sc = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+                if (sc != scene)
+                {
+                    scene = sc; font = null;
+                    foreach (var l in labels) if (l != null) { Destroy(l.fontMaterial); Destroy(l.gameObject); }
+                    labels.Clear();
+                }
+                if (font == null || font.material == null)
+                {
+                    if (Time.unscaledTime < fontAt) { Show(false); return; }
+                    fontAt = Time.unscaledTime + 1f;
+                    font = HoloTable.FindFont();
+                    if (font == null) { Show(false); return; }   // the game's texts are not up yet
+                }
                 Draw(cam, target);
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("[Holo] " + e.Message); Show(false); enabled = false; }
+            catch (System.Exception e) { Plugin.Log.LogWarning("[Holo] " + e.Message); Show(false); Plugin.HoloScaleOn.Value = false; }   // the key can switch it on again
         }
 
         /// <summary>The giantess nearest the middle of the screen.</summary>
@@ -64,7 +81,6 @@ namespace RealityCheck
             mat = new Material(sh) { name = "RealityCheck_Holo", renderQueue = 4000 };
             mat.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
             spine = Line("Spine"); ticks = Line("Ticks"); scan = Line("Scan"); ring = Line("FootRing"); ring.loop = true; mark = Line("PartMark"); mark.loop = true; bodyTicks = Line("BodyTicks"); leaders = Line("Leaders"); gline = Line("GroundLine");
-            foreach (var t in Resources.FindObjectsOfTypeAll<TextMeshProUGUI>()) if (t != null && t.font != null) { font = t.font; break; }
         }
 
         private LineRenderer Line(string name)
@@ -115,7 +131,8 @@ namespace RealityCheck
             var bodyH = Plugin.BodyOf(Plugin.CharacterOf(g)).height;
             double hShoe = hm * (1 + Footwear.LiftM(g) / bodyH);   // standing in her shoes: the tape; body sizes stay bare (hm)
             string shoeNote = Footwear.LiftNote(g);
-            float hu = (float)System.Math.Max(0.01, hShoe / System.Math.Max(1e-6, Plugin.MetresPerUnit()));   // her standing height in units
+            double mpu = Plugin.MetresPerUnit(g);   // fixed: her head moves when she crouches
+            float hu = (float)System.Math.Max(0.01, hShoe / mpu);   // her standing height in units
             Show(true);
             Vector3 right = Vector3.ProjectOnPlane(cam.transform.right, Vector3.up).normalized;
             Vector3 toCam = Vector3.ProjectOnPlane(cam.transform.position - feet, Vector3.up).normalized;
@@ -125,7 +142,6 @@ namespace RealityCheck
             float flat = Vector3.ProjectOnPlane(cam.transform.position - feet, Vector3.up).magnitude;
             if (flat < 0.45f * hu) b = feet;
             else b = feet + right * (0.26f * hu) + toCam * (0.1f * hu);
-            double mpu = System.Math.Max(1e-6, Plugin.MetresPerUnit());   // fixed: her head moves when she crouches
             Vector3 top = b + Vector3.up * hu;
             float dist = Vector3.Distance(cam.transform.position, Vector3.Lerp(b, top, 0.5f));
             float w = Mathf.Clamp(dist * 0.0025f, 0.002f * hu, 0.012f * hu);

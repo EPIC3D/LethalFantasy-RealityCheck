@@ -15,7 +15,7 @@ namespace RealityCheck
         /// <summary>Outdoor air temperature at ground level (°C), without her heat.</summary>
         public static double OutdoorC => Climate.Current().tempC;
 
-        /// <summary>Air temperature where you are (°C), her warmth included.</summary>
+        /// <summary>Air temperature where you are (°C), at your height; the air she has warmed is in Warmth.</summary>
         public static double AirAtYouC => FeelPanel.AirC;
 
         /// <summary>Precipitation at you (mm/h) and whether it falls as snow.</summary>

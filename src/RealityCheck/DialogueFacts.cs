@@ -31,7 +31,7 @@ namespace RealityCheck
                 ? $"{Hud(n)} is {Fmt.Num(s.Height / 8849)}× as tall as Mount Everest."
                 : $"{Hud(n)} is {Fmt.LikeHeight(s.Height)} tall – Mount Everest is still {Fmt.Num(8849 / s.Height)}× taller."),
             ["AKIPO_DIALOGUE_GROW_END_29_2"] = ("Akipo", (n, s, u) =>
-                $"At {Hud(n)}'s head: {CloudLayer(s.EyeHeight)}, {Fmt.Temp(SizeStats.AirTemperatureC(s.EyeHeight), u)}, and {Fmt.Num(100 * SizeStats.PressureRatio(s.EyeHeight))}% of sea-level air."),
+                $"At {Hud(n)}'s head: {CloudLayer(s.EyeHeight)}, {Fmt.Temp(Climate.TempAt(s.EyeHeight), u)}, and {Fmt.Num(100 * SizeStats.PressureRatio(s.EyeHeight))}% of sea-level air."),
             ["AKIPO_DIALOGUE_GROW_END_33_2"] = ("Akipo", (n, s, u) =>
                 "A small fluffy cloud weighs about 500 t – as much as a jumbo jet – yet it floats."),
             ["BLUETWIN_DIALOGUE_GROW_END_14_2"] = ("Selena", (n, s, u) =>

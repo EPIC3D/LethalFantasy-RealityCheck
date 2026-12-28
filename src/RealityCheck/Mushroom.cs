@@ -53,7 +53,8 @@ namespace RealityCheck
                 }
                 // held like a potion: the Use key eats it (unless the game already has a use for it)
                 var input = KiriInputManager.Instance;
-                if (input != null && IsMushroom(held) && !held.CanUseInteract(me) && input.GetKeyDown(KiriKey.Use))
+                bool free = me != null && !PauseMenu.IsPaused && !me.stunned && !me.killed && !me.controller.IsInputDisabled && !Ui.Typing() && !Ui.CraftingOpen();
+                if (free && input != null && IsMushroom(held) && !held.CanUseInteract(me) && input.GetKeyDown(KiriKey.Use))
                 {
                     Eat();
                     held.Drop(me.inventoryDriver);

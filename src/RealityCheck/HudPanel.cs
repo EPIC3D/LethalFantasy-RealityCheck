@@ -40,7 +40,7 @@ namespace RealityCheck
         private static TextMeshProUGUI achText;
         private static CanvasGroup achGroup;
         private static UnityEngine.UI.Image achBg;
-        private static string achPending;
+        private static readonly Queue<(string text, SoundType sound)> achPending = new Queue<(string, SoundType)>();   // one after the other
         private static float achStart = -1;
 
         private static SoundType achSound;
@@ -48,8 +48,8 @@ namespace RealityCheck
         /// <summary>The blue banner, top right. rank = a staring rank (a smaller sound), otherwise an achievement.</summary>
         internal static void ShowAchievement(string title, string line, bool rank = false)
         {
-            achPending = $"<size=70%><color={PausePanel.Head}>{(rank ? "NEW RANK" : "ACHIEVEMENT")}</color></size>\n<b>{title}</b>\n<size=75%>{line}</size>";
-            achSound = rank ? SoundType.GameplayEnchantmentCollect : SoundType.EnchantmentBuffSuccess;
+            achPending.Enqueue(($"<size=70%><color={PausePanel.Head}>{(rank ? "NEW RANK" : "ACHIEVEMENT")}</color></size>\n<b>{title}</b>\n<size=75%>{line}</size>",
+                rank ? SoundType.GameplayEnchantmentCollect : SoundType.EnchantmentBuffSuccess));
         }
 
         private static void Achievement(GameUI ui, bool allowed)
@@ -70,9 +70,10 @@ namespace RealityCheck
             float now = Time.unscaledTime;
             if (achStart < 0)
             {
-                if (achPending == null || !allowed) return;
-                achText.text = achPending;
-                achPending = null;
+                if (achPending.Count == 0 || !allowed) return;
+                string next;
+                (next, achSound) = achPending.Dequeue();
+                achText.text = next;
                 var rt = (RectTransform)achRoot.transform;
                 Vector2 size = achText.GetPreferredValues(achText.text, 560, 0);
                 rt.anchorMin = rt.anchorMax = new Vector2(0.992f, 0.975f);   // top-right corner
@@ -103,6 +104,7 @@ namespace RealityCheck
         /// <summary>Show a message in the popup next (like a milestone), e.g. a reply to her dialogue.</summary>
         internal static void Announce(string message)
         {
+            if (!Plugin.HudInfo.Value) return;   // replies are off: leave the fun fact on screen alone
             reply = message;   // kept apart: a new level's reset must not swallow a reply to her level-start line
             if (band != null && band.activeSelf) band.SetActive(false);   // replaces a fun fact on screen right away
         }
@@ -204,13 +206,15 @@ namespace RealityCheck
         // --- Growth milestones: "SOLANA is now taller than the Eiffel Tower!" ----------------------
         private static readonly Dictionary<string, double> tallest = new Dictionary<string, double>();
         private static int milestoneScene = -1;
+        private static SizeShown milestoneSizes;
         private static string milestone;   // waiting to be shown (only the newest counts)
         private static string reply;       // a fact answering her line: always shown, first
 
         private static void CheckMilestone(string name, double baseH, double baseKg, double h)
         {
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene != milestoneScene) { milestoneScene = scene; tallest.Clear(); spurtFrom.Clear(); milestone = null; }
+            // a new level, or the "Heights" setting changed: her number jumps without her growing
+            if (scene != milestoneScene || milestoneSizes != Plugin.SizeDisplay.Value) { milestoneScene = scene; milestoneSizes = Plugin.SizeDisplay.Value; tallest.Clear(); spurtFrom.Clear(); milestone = null; }
             if (!tallest.TryGetValue(name, out double last)) { tallest[name] = h; return; }   // first sight: no popup
             // One milestone per growth spurt: remember where it began, judge it once she has stopped growing.
             if (h > last * 1.001) { if (!spurtFrom.ContainsKey(name)) spurtFrom[name] = last; tallest[name] = h; return; }
@@ -253,7 +257,8 @@ namespace RealityCheck
         private sealed class Entry
         {
             public float BuiltHeight, LastSeen;
-            public double BuiltWarm, BuiltCore = 37;
+            public double BuiltWarm, BuiltCore = 37, BuiltHeadC;
+            public string BuiltShoe;
             public string Panel, PanelNoName;
             public List<string> Tips;
         }
@@ -386,7 +391,7 @@ namespace RealityCheck
                 heights.Add((body.name, h));
                 if (!cache.TryGetValue(body.name, out var e))
                 {
-                    cache[body.name] = Build(body.name, body.height, body.mass, h);
+                    cache[body.name] = Build(g, body.name, body.height, body.mass, h);
                     if (shown == body.name) shown = null;
                     continue;
                 }
@@ -396,9 +401,10 @@ namespace RealityCheck
                 FeelPanel.AtHer.TryGetValue(body.name, out double warmNow);
                 bool warmed = System.Math.Abs(warmNow - e.BuiltWarm) >= (warmNow < 10 ? 1 : 3);
                 if (FeelPanel.HerState.TryGetValue(body.name, out var hs) && System.Math.Abs(hs.core - e.BuiltCore) >= 0.3) warmed = true;
-                if (settled && (changed || warmed))
+                if (System.Math.Abs(HeadC(h, warmNow) - e.BuiltHeadC) >= 1) warmed = true;   // the time of day
+                if (settled && (changed || warmed || Footwear.Of(g).name != e.BuiltShoe))
                 {
-                    cache[body.name] = Build(body.name, body.height, body.mass, h);
+                    cache[body.name] = Build(g, body.name, body.height, body.mass, h);
                     if (shown == body.name) shown = null;
                 }
             }
@@ -420,11 +426,14 @@ namespace RealityCheck
             }
         }
 
-        private static Entry Build(string name, double baseHeight, double baseMass, float h)
+        /// <summary>The air at her head: map, time of day, height and her own heat.</summary>
+        private static double HeadC(double h, double warm) => Climate.TempAt(0.935 * h) + warm;
+
+        private static Entry Build(Giantess g, string name, double baseHeight, double baseMass, float h)
         {
             var ch = name == "Solana" ? CharacterType.RedTwin : name == "Selena" ? CharacterType.BlueTwin : CharacterType.Akipo;
             var fb = Plugin.BodyOf(ch);
-            var s = SizeStats.Compute(baseHeight, baseMass, h, fb.footL, fb.footW);
+            var s = Footwear.Apply(SizeStats.Compute(baseHeight, baseMass, h, fb.footL, fb.footW), g);
             var u = Plugin.Units.Value;
             double ph = Plugin.YouHeight;
             var sb = new StringBuilder();
@@ -435,7 +444,7 @@ namespace RealityCheck
             sb.Append($"<color={Dim}>Height</color> {Fmt.LikeHeight(s.Height)}\n");
             // Her own heat piling up in the air around her (the column is mixed up to her head).
             FeelPanel.AtHer.TryGetValue(name, out double warm);
-            double headC = Climate.TempAt(s.EyeHeight) + warm;
+            double headC = HeadC(h, warm);
             // Only how it feels up at her head – no label, no numbers.
             int o2 = SizeStats.OxygenLevel(s.EyeHeight);
             string air = o2 == 0 ? "" : " · " + (o2 == 1 ? $"<color={PausePanel.Warn}>thin air</color>" : o2 == 2 ? $"<color={PausePanel.Warn}>gasping</color>" :
@@ -460,6 +469,8 @@ namespace RealityCheck
             {
                 BuiltCore = core,
                 BuiltWarm = warm,
+                BuiltHeadC = headC,
+                BuiltShoe = s.ShoeName,
                 BuiltHeight = h,
                 LastSeen = h,
                 // Her name in her dialogue-box colour; left out when she is the only giantess on the map.
@@ -552,7 +563,7 @@ namespace RealityCheck
             // Shadow from the game's own sun, as on the SIZE page.
             double hour = Climate.Hour();
             double? sun = PausePanel.SunElevationDeg();
-            if (sun >= 5)
+            if (sun >= 5 && hour >= 0)
             {
                 double shadow = h / Math.Tan(sun.Value * Math.PI / 180);
                 if (shadow >= 50)
@@ -655,11 +666,11 @@ namespace RealityCheck
                        : "her footprints steam like hot beach sand."));   // the game stops at 23 040 m (~110 °C)
 
             // Stretching up on tiptoe: overhead reach ~1.3 × height, +~7% on her toes. Only the balls of her
-            // feet (~35% of the sole) carry her then, so she presses ~3× harder into the ground.
+            // feet (~35% of the bare sole) carry her then, so she presses ~3× harder into the ground.
             if (k >= 5)
             {
                 double reach = 1.37 * h;
-                double tipDepth = SizeStats.SinkDepth(s.GroundPressurePa / 0.35, s.FootWidth * Math.Sqrt(0.35)).depth;
+                double tipDepth = SizeStats.SinkDepth(s.GroundPressurePa * s.ShoeArea / 0.35, s.FootWidth * Math.Sqrt(0.35)).depth;
                 string sink = tipDepth >= 0.1 ? $" – on her toes she'd sink {Fmt.Length(tipDepth, u)} into the ground." : ".";
                 t.Add($"Stretching up on tiptoe she reaches {Fmt.Length(reach, u)} – {Fmt.LikeHeight(reach)}" +
                       (reach > 12_000 && h <= 12_000 ? ", fingertips above the thunderclouds" : "") + sink);
@@ -784,7 +795,7 @@ namespace RealityCheck
             t.Add(s.NetHeat(s.HeatRealW * SizeStats.RestShare) > s.SeaCoolingW(false)
                 ? "In fantasy, even floating in a cold sea she would overheat – the sea can't carry the heat away."
                 : "Floating in the sea would keep her cool – water carries heat away much better than air.");
-            if (s.BreathFogs)
+            if (Climate.TempAt(s.EyeHeight) < SizeStats.FogC)
                 t.Add("It's so cold at her head that her breath turns into a little cloud.");
             t.Add($"In one go she could drink {Fmt.Lake(s.DrinkM3)}.");
             if (s.ThrowSpeedFantasy > SizeStats.SpeedOfSound)
@@ -844,7 +855,7 @@ namespace RealityCheck
             if (s.K >= 10)
                 t.Add($"Her main artery is {Fmt.Length(aorta, u)} wide – like {Fmt.LikeLength(aorta)}. Yet her tiniest blood vessels are as small as yours: just wide enough for one blood cell.");
             EverydayFacts(t, s, u);
-            t.Add($"At her head it's {Fmt.Temp(SizeStats.AirTemperatureC(s.EyeHeight), u)}.");
+            t.Add($"At her head it's {Fmt.Temp(Climate.TempAt(s.EyeHeight), u)}.");
             t.Add($"Each sole covers {Fmt.Area(s.SoleArea, u)}.");
             t.Add($"Her feet press the ground with {Fmt.Pressure(s.GroundPressurePa, u)}.");
             if (s.BoneStressMPa >= SizeStats.BoneStrengthMPa)

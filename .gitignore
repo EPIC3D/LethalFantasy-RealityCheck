@@ -24,5 +24,7 @@ Desktop.ini
 CLAUDE.md
 CLAUDE.local.md
 
-# Internal handoff notes: never on GitHub
+# Private development notes
 **/HANDOFF*.md
+.claude/
+shelved/

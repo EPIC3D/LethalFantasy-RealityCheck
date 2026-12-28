@@ -31,10 +31,10 @@ namespace RealityCheck
             int s = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             if (s != scene) { scene = s; ps = null; }
             int n = 0;
+            lightCount = 0;
             if (Plugin.PrintGlow.Value && Plugin.FeelEnabled.Value)
             {
                 double air = FeelPanel.AirC, mpu = Math.Max(1e-6, FeelPanel.lastMpu);
-                lightCount = 0;
                 foreach (var (p, heatC, age) in FeelPanel.HotPrints())
                 {
                     double t = air + heatC;

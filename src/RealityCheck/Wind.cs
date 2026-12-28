@@ -70,9 +70,11 @@ namespace RealityCheck
         public static void SampleFrame(Giantess g, Vector3 player, double metresPerUnit, double height, double dt, double speedScale = 1)
         {
             // While she grows every bone moves outward – that is not wind. Skip and restart the samples.
-            if (Math.Abs(height - lastHeight) > 0.001 * height)
+            double grown = Math.Abs(height - lastHeight);
+            lastHeight = height;
+            if (grown > 0.005 * height * dt)   // 0.5% a second
             {
-                lastHeight = height;
+                peak *= Math.Exp(-dt / 1.0);
                 last.Clear();
                 return;
             }

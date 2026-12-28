@@ -1,10 +1,11 @@
-# LF Mod Menu – integration handoff
+# Mod Menu – integration guide
 
-For: anyone (human or Claude session) working on a LethalFantasy BepInEx mod –
-`LethalFantasy-HandleWithCare`, `LethalFantasy-TTS`, `LethalFantasy-SimHub-Haptics` or a new one –
-who wants its settings to show up nicely in the shared **MODS** settings tab.
+For anyone who makes a LethalFantasy BepInEx mod and wants its settings to show up nicely in the shared **MODS** settings tab.
 
-Source: `src/LFModMenu` (`LFModMenu.dll`, GUID `com.epicopy.lfmodmenu`).
+Mod Menu moved to the
+[LethalFantasy Mod Manager](https://github.com/EPIC3D/LethalFantasy-ModManager)
+(`src/ModMenu` there; `LFModMenu.dll`, GUID `com.epicopy.lfmodmenu`) and is installed from it. RealityCheck
+no longer brings it since 0.7.1; `src/LFModMenu` here is the old copy.
 Installed at `BepInEx\plugins\LFModMenu\LFModMenu.dll`. Tested against game beta 1.0.3.
 
 ## TL;DR
