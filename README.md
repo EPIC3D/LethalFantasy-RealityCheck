@@ -1,4 +1,13 @@
-<p align="center"><img src="docs/images/realitycheck_banner.svg" alt="LethalFantasy RealityCheck – What would it really be like?" width="600"></p>
+<p align="center">
+  <img src="docs/images/realitycheck_banner.svg" alt="LethalFantasy RealityCheck" width="600">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/downloads/EPIC3D/LethalFantasy-RealityCheck/total?color=green&label=Total%20Downloads" alt="Total Downloads">
+  <img src="https://img.shields.io/github/downloads/EPIC3D/LethalFantasy-RealityCheck/latest/total?color=blue&label=Latest%20Release" alt="Latest Release Downloads">
+</p>
+
+<br>
 
 # LethalFantasy – RealityCheck
 
